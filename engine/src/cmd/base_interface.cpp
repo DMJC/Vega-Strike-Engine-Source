@@ -140,6 +140,7 @@ bool BaseInterface::Room::BaseTalk::hastalked = false;
 #include "../gui/eventmanager.h"
 #include "src/force_feedback.h"
 #include "root_generic/vs_globals.h"
+#include "gfx/xr_device.h"
 #endif
 
 using namespace VSFileSystem;
@@ -798,6 +799,26 @@ bool RefreshGUI() {
     return retval;
 }
 
+bool BaseGUIShowing() {
+    // The same test RefreshGUI makes before drawing a base screen
+    return _Universe->AccessCockpit() && BaseInterface::CurrentBase
+            && _Universe->AccessCockpit()->GetParent() == BaseInterface::CurrentBase->caller.GetUnit();
+}
+
+void ShowWindowOnVRPanel() {
+    // The finished picture (base art, text, cursor): just the base's letterboxed
+    // part when it has one, in the window's actual pixels
+    int dw = 0, dh = 0;
+    GFXDrawableSize(dw, dh);
+    const int sw = configuration().graphics.resolution_x;
+    const int sh = configuration().graphics.resolution_y;
+    int vx = 0, vy = 0, vw = sw, vh = sh;
+    base_viewport_rect(vx, vy, vw, vh);
+    const float sx = sw > 0 ? (float)dw / sw : 1.0f;
+    const float sy = sh > 0 ? (float)dh / sh : 1.0f;
+    XrDevice::ShowWindowOnPanel((int)(vx * sx), (int)(vy * sy), (int)(vw * sx), (int)(vh * sy));
+}
+
 void base_main_loop() {
     UpdateTime();
     Music::MuzakCycle();
@@ -805,6 +826,9 @@ void base_main_loop() {
         forcefeedback->update();  // stops a beam effect left running when we landed
     }
 
+    // In VR the base screen is shown on the headset's panel, so the headset
+    // keeps getting frames (and paces this loop) while a base is open
+    const bool vr_frame = XrDevice::BeginFrame();
     GFXBeginScene();
     if (createdbase) {
         createdbase = false;
@@ -843,6 +867,10 @@ void base_main_loop() {
     ImGui::Render();
 
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    if (vr_frame) {
+        ShowWindowOnVRPanel();
+    }
+    XrDevice::EndFrame();
     SDL_GL_SwapWindow(current_window);
     // End ImGui
 

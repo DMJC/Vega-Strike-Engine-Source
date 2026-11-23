@@ -124,6 +124,18 @@ ENDIF (NOT WIN32)
 
 # Multiplayer networking option
 OPTION(USE_NET_THREAD_POSIX "Enable Posix net threads" OFF)
+
+# Virtual reality through OpenXR (turned on in game by graphics.vr.enabled)
+OPTION(ENABLE_OPENXR "Build with OpenXR virtual reality support" ON)
+IF (ENABLE_OPENXR)
+    FIND_PACKAGE(OpenXR CONFIG QUIET)
+    IF (OpenXR_FOUND AND UNIX AND NOT APPLE)
+        MESSAGE("++ OpenXR found: building with VR support")
+    ELSE ()
+        MESSAGE("-- OpenXR (or its Linux/GLX binding) not available: building without VR support")
+        SET(ENABLE_OPENXR OFF)
+    ENDIF ()
+ENDIF ()
 IF (NOT USE_NET_THREAD_POSIX)
     SET(USE_NET_THREAD_NONE 1)
 ENDIF (NOT USE_NET_THREAD_POSIX)
@@ -352,6 +364,8 @@ SET(LIBGFXCLIENT_SOURCES
     src/gfx/aux_texture.cpp
     src/gfx/background.cpp
     src/gfx/camera.cpp
+    src/gfx/stereo_camera.cpp
+    src/gfx/xr_device.cpp
     src/gfx/cockpit_xml.cpp
     src/gfx/cockpit.cpp
     src/gfx/cockpit_gfx.cpp
@@ -697,6 +711,10 @@ IF (NOT DISABLE_CLIENT)
     TARGET_LINK_DIRECTORIES(vegastrike-engine BEFORE
             PRIVATE ${LibArchive_LIBRARY})
 
+    IF (ENABLE_OPENXR)
+        TARGET_COMPILE_DEFINITIONS(vegastrike-engine PRIVATE VS_ENABLE_OPENXR)
+        TARGET_LINK_LIBRARIES(vegastrike-engine OpenXR::openxr_loader OpenGL::GLX X11)
+    ENDIF ()
     TARGET_LINK_LIBRARIES(vegastrike-engine
                           SDL3::SDL3
                           SDL3_image::SDL3_image

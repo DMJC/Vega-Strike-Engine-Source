@@ -66,6 +66,7 @@
 #include "gldrv/mouse_cursor.h"
 #include "gldrv/gl_profile.h"
 #include "backends/imgui_impl_sdl3.h"
+#include "gfx/xr_device.h"
 /*
  * Windowing System Abstraction Layer
  * Abstracts creation of windows, handling of events, etc.
@@ -246,7 +247,10 @@ static VegaVSyncMode ParseVSyncMode(const std::string &mode) {
 void winsys_apply_frame_limit() {
     const auto &g = configuration().graphics;
 
-    const int interval = static_cast<int>(ParseVSyncMode(g.vsync));
+    // In VR the headset paces the frames; the monitor's vsync or a frame cap
+    // would hold the game below the headset's refresh rate
+    const bool vr = XrDevice::WantsVR();
+    const int interval = vr ? 0 : static_cast<int>(ParseVSyncMode(g.vsync));
     SDL_ClearError();
     if (SDL_GL_SetSwapInterval(interval) != 0) {
         VS_LOG(warning, (boost::format("SDL_GL_SetSwapInterval(%1%) failed: %2%") % interval % SDL_GetError()).str());
@@ -257,7 +261,7 @@ void winsys_apply_frame_limit() {
     } else if (g.frame_limit_mode == "fixed") {
         limit = g.max_framerate;
     }
-    g_frame_rate_limit = (limit > 0) ? limit : 0;
+    g_frame_rate_limit = (limit > 0 && !vr) ? limit : 0;
 }
 
 void winsys_wait_for_frame() {
@@ -756,6 +760,14 @@ void winsys_init(int *argc, char **argv, char const *window_title, char const *i
     /*
      * Initialize SDL
      */
+#if defined(__linux__)
+    // OpenXR runtimes (SteamVR in particular) share the game's GL context only
+    // through GLX, so in VR the window is an X11 one even on a Wayland desktop
+    if (XrDevice::WantsVR()) {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11");
+        VS_LOG(info, "VR is turned on: using SDL's X11 video driver for an OpenXR-compatible GL context");
+    }
+#endif
     if (!SDL_Init(sdl_flags)) {
         VS_LOG_AND_FLUSH(fatal, (boost::format("Couldn't initialize SDL: %1%") % SDL_GetError()));
         exit(1);              // stephengtuggy 2020-07-27 - I would use VSExit here, but that calls winsys_exit, which I'm not sure will work if winsys_init hasn't finished yet.

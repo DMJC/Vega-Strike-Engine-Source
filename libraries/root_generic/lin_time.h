@@ -33,6 +33,9 @@
 
 void InitTime();
 double GetElapsedTime();
+//While frozen, GetElapsedTime() returns 0: used when the same frame is drawn again
+//(the second eye in VR), so anything advanced while drawing advances once per frame
+void FreezeElapsedTime(bool freeze);
 void UpdateTime();
 void micro_sleep(unsigned int n);
 double getNewTime();

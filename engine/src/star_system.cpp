@@ -82,6 +82,7 @@
 
 #include <boost/python/errors.hpp>
 #include <utility>
+#include "gfx/stereo_camera.h"
 
 using std::endl;
 
@@ -310,7 +311,8 @@ void StarSystem::Draw(bool DrawCockpit) {
     saved_interpolation_blend_factor = interpolation_blend_factor =
             (1. / PHY_NUM) * ((PHY_NUM * time) / static_cast<double>(simulation_atom_var) + current_stage);
     GFXColor4f(1, 1, 1, 1);
-    if (DrawCockpit) {
+    // A second VR eye draws the same moment again; animations already stepped for the first
+    if (DrawCockpit && !StereoCamera::IsRepeatPass()) {
 #if defined(LOG_TIME_TAKEN_DETAILS)
         const double b4_update_all_frame = realTime();
 #endif

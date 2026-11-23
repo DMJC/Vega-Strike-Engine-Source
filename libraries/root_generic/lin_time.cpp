@@ -195,8 +195,14 @@ void InitTime() {
     elapsedtime = .0001;
 }
 
+static bool elapsed_time_frozen = false;
+
 double GetElapsedTime() {
-    return elapsedtime;
+    return elapsed_time_frozen ? 0.0 : elapsedtime;
+}
+
+void FreezeElapsedTime(bool freeze) {
+    elapsed_time_frozen = freeze;
 }
 
 double queryTime() {

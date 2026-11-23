@@ -82,6 +82,7 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "backends/imgui_impl_sdlrenderer3.h"
 #include "gui/config_screen.h"
+#include "gfx/xr_device.h"
 
 // Using
 using namespace VSFileSystem;
@@ -96,6 +97,8 @@ extern void CacheJumpStar(bool);
 extern void SortStarSystems(vector<StarSystem *> &ss, StarSystem *drawn);
 extern void bootstrap_first_loop();
 extern bool RefreshGUI();
+extern bool BaseGUIShowing();
+extern void ShowWindowOnVRPanel();
 extern int timecount;
 extern StarSystem *GetLoadedStarSystem(const char *system);
 extern bool screenshotkey;
@@ -108,6 +111,19 @@ extern StarSystem *GetLoadedStarSystem(const char *file);
 vector<StarSystem *> deleteQueue;
 
 // Local Functions
+
+/// Renders this frame's ImGui draw data again into the VR cockpit panel, scaled
+/// from the window's size to the panel's
+static void DrawImGuiOnPanel(int width, int height) {
+    ImDrawData *draw_data = ImGui::GetDrawData();
+    if (!draw_data || draw_data->DisplaySize.x <= 0 || draw_data->DisplaySize.y <= 0) {
+        return;
+    }
+    ImDrawData scaled = *draw_data;
+    scaled.FramebufferScale = ImVec2(width / draw_data->DisplaySize.x, height / draw_data->DisplaySize.y);
+    ImGui_ImplOpenGL3_RenderDrawData(&scaled);
+}
+
 void CalculateCoords(unsigned int i, unsigned int size, float &x, float &y, float &w, float &h) {
     if (size <= 1) {
         x = y = 0;
@@ -426,9 +442,18 @@ void Universe::StartDraw() {
     RESETTIME();
 #endif
     GFXBeginScene();
-    // With graphics.render_scale != 1 the scene, cockpit and HUD draw offscreen
-    // until GFXEndSceneRender() scales them onto the window.
-    GFXBeginSceneRender();
+    // In VR the headset sets the pace (BeginFrame waits for its next frame) and
+    // the scene is drawn once per eye; otherwise it is drawn once for the monitor.
+    // With graphics.render_scale != 1 the monitor's scene, cockpit and HUD draw
+    // offscreen until GFXEndSceneRender() scales them onto the window.
+    // A base screen (the main menu is one) or the splash screen is flat: it is
+    // drawn for the monitor as usual and shown on the headset's panel, not per eye
+    const bool flat_screen = BaseGUIShowing() || UniverseUtil::isSplashScreenShowing();
+    const bool vr_frame = XrDevice::BeginFrame();
+    const bool draw_eyes = vr_frame && !flat_screen;
+    if (!draw_eyes) {
+        GFXBeginSceneRender();
+    }
     // ImGui Init
     ImGui_ApplyPendingFontSize();   // apply a pending font-size change before laying out
     ImGui_ImplOpenGL3_NewFrame();
@@ -446,7 +471,8 @@ void Universe::StartDraw() {
     size_t i;
     StarSystem* lastStarSystem = nullptr;
     ImGui::Begin("main_window", nullptr, window_flags);
-    for (i = 0; i < _cockpits.size(); ++i) {
+    auto draw_cockpits = [&]() {
+    for (size_t i = 0; i < _cockpits.size(); ++i) {
         SetActiveCockpit(i);
         float x{};
         float y{};
@@ -480,6 +506,18 @@ void Universe::StartDraw() {
                    draw_active_star_system_end_time - update_gfx_end_time)));
 #endif
         AccessCamera()->SetSubwindow(0, 0, 1, 1);
+    }
+    };
+    if (draw_eyes) {
+        // Each eye is a sub-camera of the cockpit's camera: the cameras aim as
+        // they always do, and the eye adds the headset's view on top
+        for (int eye = 0; eye < XrDevice::EyeCount(); ++eye) {
+            XrDevice::BeginEye(eye);
+            draw_cockpits();
+            XrDevice::EndEye(eye);
+        }
+    } else {
+        draw_cockpits();
     }
     ImGui::End();
     UpdateTime();
@@ -556,6 +594,14 @@ void Universe::StartDraw() {
     ImGui::Render();
 
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    if (draw_eyes) {
+        // ImGui's text (HUD readouts, VDU text) and windows (nav computer,
+        // options) are screen-space too: they go on the cockpit panel
+        XrDevice::DrawOnPanel(DrawImGuiOnPanel);
+    } else if (vr_frame) {
+        ShowWindowOnVRPanel();  // a flat screen: the finished window picture on the panel
+    }
+    XrDevice::EndFrame();       // hands the frame to the headset (a no-op without VR)
     SDL_Window* current_window = SDL_GL_GetCurrentWindow();
     SDL_GL_SwapWindow(current_window);
     // End ImGui

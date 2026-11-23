@@ -51,6 +51,7 @@
 #include "src/vs_logging.h"
 #include "src/sdl_key_converter.h"
 #include "configuration/configuration.h"
+#include "gfx/xr_device.h"
 
 /* *********************************************************** */
 
@@ -93,6 +94,12 @@ void doReloadShader(const KBData &, KBSTATE a) {
 void doScreenshot(const KBData &, KBSTATE a) {
     if (a == PRESS) {
         screenshotkey = true;
+    }
+}
+
+void doVRRecenter(const KBData &, KBSTATE a) {
+    if (a == PRESS) {
+        XrDevice::Recenter();
     }
 }
 
@@ -272,7 +279,7 @@ void GameVegaConfig::bindKeys() {
     // axis-array clearing.
     ClearKeyBindings();
     // Still usable while the player's controls are locked out (autopilot view, cutscenes)
-    for (const char *name : {"Cockpit::Quit", "PauseKey", "ConfigKey", "Screenshot", "VolumeInc", "VolumeDec",
+    for (const char *name : {"Cockpit::Quit", "PauseKey", "ConfigKey", "Screenshot", "VRRecenterKey", "VolumeInc", "VolumeDec",
             "MusicVolumeInc", "MusicVolumeDec", "Cockpit::SkipMusicTrack"}) {
         auto exempt = cmd_map.find(name);
         if (exempt != cmd_map.end()) {
@@ -488,6 +495,7 @@ CommandMap initGlobalCommandMap() {
     commandMap["StartKey"] = FlyByKeyboard::StartKey;
     commandMap["StopKey"] = FlyByKeyboard::StopKey;
     commandMap["Screenshot"] = doScreenshot;
+    commandMap["VRRecenterKey"] = doVRRecenter;
     commandMap["UpKey"] = FlyByKeyboard::UpKey;
     commandMap["DownKey"] = FlyByKeyboard::DownKey;
     commandMap["LeftKey"] = FlyByKeyboard::LeftKey;

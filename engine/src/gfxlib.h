@@ -209,6 +209,10 @@ void /*GFXDRVAPI*/ GFXPerspective(float fov, float aspect, float znear, float zf
 
 ///Sets the Projection matrix to a parallel view with given paramters
 void /*GFXDRVAPI*/ GFXParallel(float left, float right, float bottom, float top, float znear, float zfar);
+///Like GFXPerspective, but with the four sides of the frustum given separately as tangents of
+///their angles from the view axis (left and down negative), as a VR headset's lenses need
+void /*GFXDRVAPI*/ GFXPerspectiveOffAxis(float tan_left, float tan_right, float tan_down, float tan_up,
+        float znear, float zfar);
 
 ///Sets the final translation to screen coordinates, Also adjusts range of clearing
 void /*GFXDRVAPI*/ GFXViewPort(int minx, int miny, int maxx, int maxy);

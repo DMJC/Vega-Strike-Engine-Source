@@ -358,6 +358,14 @@ void /*GFXDRVAPI*/ GFXPerspective(float fov, float aspect, float znear, float zf
     ConstructAndLoadProjection();
 }
 
+void /*GFXDRVAPI*/ GFXPerspectiveOffAxis(float tan_left, float tan_right, float tan_down, float tan_up,
+        float znear, float zfar) {
+    znear *= GFX_SCALE;
+    zfar *= GFX_SCALE;
+    gl_Frustum(znear * tan_left, znear * tan_right, znear * tan_down, znear * tan_up, znear, zfar);
+    ConstructAndLoadProjection();
+}
+
 void /*GFXDRVAPI*/ GFXParallel(float left, float right, float bottom, float top, float nearval, float farval) {
     float *m = projection, x, y, z, tx, ty, tz;
     x = 2.0 / (right - left);

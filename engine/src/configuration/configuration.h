@@ -2029,6 +2029,27 @@ namespace vega_config {
 
         } bases;
 
+        // Virtual reality through OpenXR. Off by default; needs an engine built
+        // with OpenXR (ENABLE_OPENXR). The flight cameras keep aiming exactly as
+        // they do on a monitor: each eye is a sub-camera that adds the headset's
+        // eye position, head rotation and lens frustum on top of the camera.
+        struct {
+            bool enabled = false;
+            // Game units per real metre, for head movement and eye separation.
+            // 0 = automatic: 1 / graphics.hud.distance_display_scale.
+            double world_scale_dbl = 0.0;
+            float world_scale_flt = 0.0F;
+            // Multiplies the runtime's recommended per-eye resolution (0.25..2).
+            double resolution_scale_dbl = 1.0;
+            float resolution_scale_flt = 1.0F;
+            // Show the left eye's view in the desktop window.
+            bool mirror = true;
+            // Distance in metres of the flat cockpit/HUD panel in front of the
+            // eyes (its stereo depth); its size always matches graphics.fov.
+            double cockpit_distance_dbl = 1.0;
+            float cockpit_distance_flt = 1.0F;
+        } vr;
+
         struct {
             double flicker_time_dbl = 30.0;
         float flicker_time_flt = 30.0;

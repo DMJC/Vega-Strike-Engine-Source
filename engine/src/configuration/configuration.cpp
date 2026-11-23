@@ -6146,6 +6146,39 @@ void vega_config::Configuration::load_config(const std::string& json_text) {
 
         }
 
+        const boost::json::value * vr_value_ptr = graphics_object.if_contains("vr");
+        if (vr_value_ptr != nullptr) {
+            boost::json::object vr_object = vr_value_ptr->get_object();
+            const boost::json::value * vr_enabled_value_ptr = vr_object.if_contains("enabled");
+            if (vr_enabled_value_ptr != nullptr) {
+                graphics.vr.enabled = boost::json::value_to<bool>(*vr_enabled_value_ptr);
+            }
+
+            const boost::json::value * vr_world_scale_value_ptr = vr_object.if_contains("world_scale");
+            if (vr_world_scale_value_ptr != nullptr) {
+                graphics.vr.world_scale_dbl = boost::json::value_to<double>(*vr_world_scale_value_ptr);
+                graphics.vr.world_scale_flt = boost::json::value_to<float>(*vr_world_scale_value_ptr);
+            }
+
+            const boost::json::value * vr_resolution_scale_value_ptr = vr_object.if_contains("resolution_scale");
+            if (vr_resolution_scale_value_ptr != nullptr) {
+                graphics.vr.resolution_scale_dbl = boost::json::value_to<double>(*vr_resolution_scale_value_ptr);
+                graphics.vr.resolution_scale_flt = boost::json::value_to<float>(*vr_resolution_scale_value_ptr);
+            }
+
+            const boost::json::value * vr_cockpit_distance_value_ptr = vr_object.if_contains("cockpit_distance");
+            if (vr_cockpit_distance_value_ptr != nullptr) {
+                graphics.vr.cockpit_distance_dbl = boost::json::value_to<double>(*vr_cockpit_distance_value_ptr);
+                graphics.vr.cockpit_distance_flt = boost::json::value_to<float>(*vr_cockpit_distance_value_ptr);
+            }
+
+            const boost::json::value * vr_mirror_value_ptr = vr_object.if_contains("mirror");
+            if (vr_mirror_value_ptr != nullptr) {
+                graphics.vr.mirror = boost::json::value_to<bool>(*vr_mirror_value_ptr);
+            }
+
+        }
+
         const boost::json::value * hud_value_ptr = graphics_object.if_contains("hud");
         if (hud_value_ptr != nullptr) {
             boost::json::object hud_object = hud_value_ptr->get_object();

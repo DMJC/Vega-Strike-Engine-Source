@@ -48,6 +48,7 @@
 #include "src/vegastrike.h"
 #include "gfx/gauge.h"
 #include "gfx/cockpit.h"
+#include "gfx/stereo_camera.h"
 #include "src/universe.h"
 #include "src/star_system.h"
 #include "cmd/unit_generic.h"
@@ -1642,394 +1643,401 @@ void GameCockpit::Draw() {
         _Universe->AccessCamera()
                 ->UpdateGFX(GFXFALSE, GFXFALSE, GFXTRUE, GFXFALSE, 0, 1000000);         //Restore normal frustrum
     }
-    GFXHudMode(true);
-    const float damage_flash_length = configuration().graphics.damage_flash_length_flt;
-    const bool damage_flash_first = configuration().graphics.flash_behind_hud;
-    if (view < CP_CHASE && damage_flash_first && getNewTime() - shake_time < damage_flash_length) {
-        DrawDamageFlash(shake_type);
-    }
-    GFXColor4f(1, 1, 1, 1);
-    GFXBlendMode(ONE, ONE);
-    GFXDisable(DEPTHTEST);
-    GFXDisable(DEPTHWRITE);
-
-    Unit *un;
-    const bool crosshairs_on_chasecam = configuration().graphics.hud.crosshairs_on_chase_cam;
-    const bool crosshairs_on_padlock = configuration().graphics.hud.crosshairs_on_padlock;
-    if ((view == CP_FRONT)
-            || (view == CP_CHASE && crosshairs_on_chasecam)
-            || ((view == CP_VIEWTARGET || view == CP_PANINSIDE) && crosshairs_on_padlock)) {
-        if (Panel.size() > 0 && Panel.front() && !hide_hud) {
-            const bool drawCrosshairs = configuration().graphics.hud.draw_rendered_crosshairs;
-            if (drawCrosshairs) {
-                float x, y, wid, hei;
-                Panel.front()->GetPosition(x, y);
-                Panel.front()->GetSize(wid, hei);
-                DrawCrosshairs(x, y, wid, hei, textcol);
-            } else if (!draw_heading_marker) {
-                GFXBlendMode(SRCALPHA, INVSRCALPHA);
-                GFXEnable(TEXTURE0);
-                Panel.front()->Draw();                 //draw crosshairs
-            }
+    // The flat cockpit, HUD and the ImGui extras after it are drawn once per
+    // frame: in VR, the first eye draws them into the cockpit panel (the
+    // headset shows it fixed in the cockpit) and later eyes skip them
+    if (!StereoCamera::IsRepeatPass()) {
+        StereoCamera::BeginHudPanel();
+        GFXHudMode(true);
+        const float damage_flash_length = configuration().graphics.damage_flash_length_flt;
+        const bool damage_flash_first = configuration().graphics.flash_behind_hud;
+        if (view < CP_CHASE && damage_flash_first && getNewTime() - shake_time < damage_flash_length) {
+            DrawDamageFlash(shake_type);
         }
-    }
-    GFXBlendMode(SRCALPHA, INVSRCALPHA);
-    GFXEnable(TEXTURE0);
+        GFXColor4f(1, 1, 1, 1);
+        GFXBlendMode(ONE, ONE);
+        GFXDisable(DEPTHTEST);
+        GFXDisable(DEPTHWRITE);
 
-    RestoreViewPort();
-
-    const bool blend_panels = configuration().graphics.blend_panels;
-    const bool blend_cockpit = configuration().graphics.blend_cockpit;
-    const bool drawChaseVDU = configuration().graphics.draw_vdus_from_chase_cam;
-    const bool drawPanVDU = configuration().graphics.draw_vdus_from_panning_cam;
-    const bool drawTgtVDU = configuration().graphics.draw_vdus_from_target_cam;
-    const bool drawPadVDU = configuration().graphics.draw_vdus_from_padlock_cam;
-
-    const bool drawChasecp = configuration().graphics.draw_cockpit_from_chase_cam;
-    const bool drawPancp = configuration().graphics.draw_cockpit_from_panning_cam;
-    const bool drawTgtcp = configuration().graphics.draw_cockpit_from_target_cam;
-    const bool drawPadcp = configuration().graphics.draw_cockpit_from_padlock_cam;
-
-    const float AlphaTestingCutoff = configuration().graphics.stars_alpha_test_cutoff_flt;
-    if (blend_cockpit) {
-        GFXAlphaTest(ALWAYS, 0);
-        GFXBlendMode(SRCALPHA, INVSRCALPHA);
-    } else {
-        GFXBlendMode(ONE, ZERO);
-        GFXAlphaTest(GREATER, AlphaTestingCutoff);
-    }
-    GFXColor4f(1, 1, 1, 1);
-    if (view < CP_CHASE) {
-        if (Pit[view]) {
-            Pit[view]->Draw();
-        }
-    } else if ((view == CP_CHASE
-            && drawChasecp)
-            || (view == CP_PAN && drawPancp) || (view == CP_TARGET && drawTgtcp)
-            || ((view == CP_VIEWTARGET || view == CP_PANINSIDE) && drawPadcp)) {
-        if (Pit[0]) {
-            Pit[0]->Draw();
-        }
-    }
-    if (blend_panels) {
-        GFXAlphaTest(ALWAYS, 0);
-        GFXBlendMode(SRCALPHA, INVSRCALPHA);
-    } else {
-        GFXBlendMode(ONE, ZERO);
-        GFXAlphaTest(GREATER, AlphaTestingCutoff);
-    }
-    GFXColor4f(1, 1, 1, 1);
-    if (view == CP_FRONT
-            || (view == CP_CHASE
-                    && drawChaseVDU)
-            || (view == CP_PAN && drawPanVDU) || (view == CP_TARGET && drawTgtVDU)
-            || ((view == CP_VIEWTARGET || view == CP_PANINSIDE) && drawPadVDU)) {
-        for (unsigned int j = 1; j < Panel.size(); j++) {
-            if (Panel[j]) {
-                Panel[j]->Draw();
-            }
-        }
-    }
-    GFXAlphaTest(ALWAYS, 0);
-    GFXBlendMode(SRCALPHA, INVSRCALPHA);
-    GFXColor4f(1, 1, 1, 1);
-    bool die = true;
-    //draw target gauges
-    for (unsigned int vd = 0; vd < vdu.size(); vd++) {
-        if (vdu[vd]->getMode() == VDU::TARGET) {
-            if ((un = parent.GetUnit())) {
-                Unit *target = parent.GetUnit()->Target();
-                if (target != nullptr) {
-                    if (view == CP_FRONT
-                            || (view == CP_CHASE
-                                    && drawChaseVDU)
-                            || (view == CP_PAN
-                                    && drawPanVDU) || (view == CP_TARGET && drawTgtVDU)
-                            || ((view == CP_VIEWTARGET || view == CP_PANINSIDE)
-                                    && drawPadVDU)) {                                                                //{ //only draw crosshairs for front view
-                        //if (!UnitUtil::isSignificant(target)&&!UnitUtil::isSun(target)||UnitUtil::isCapitalShip(target)) //{
-                        DrawTargetGauges(target, gauges);
-                    }
+        Unit *un;
+        const bool crosshairs_on_chasecam = configuration().graphics.hud.crosshairs_on_chase_cam;
+        const bool crosshairs_on_padlock = configuration().graphics.hud.crosshairs_on_padlock;
+        if ((view == CP_FRONT)
+                || (view == CP_CHASE && crosshairs_on_chasecam)
+                || ((view == CP_VIEWTARGET || view == CP_PANINSIDE) && crosshairs_on_padlock)) {
+            if (Panel.size() > 0 && Panel.front() && !hide_hud) {
+                const bool drawCrosshairs = configuration().graphics.hud.draw_rendered_crosshairs;
+                if (drawCrosshairs) {
+                    float x, y, wid, hei;
+                    Panel.front()->GetPosition(x, y);
+                    Panel.front()->GetSize(wid, hei);
+                    DrawCrosshairs(x, y, wid, hei, textcol);
+                } else if (!draw_heading_marker) {
+                    GFXBlendMode(SRCALPHA, INVSRCALPHA);
+                    GFXEnable(TEXTURE0);
+                    Panel.front()->Draw();                 //draw crosshairs
                 }
             }
         }
-    }
-    //draw unit gauges
-    if ((un = parent.GetUnit())) {
-        switch (view) {
-            case CP_FRONT:
-            case CP_LEFT:
-            case CP_RIGHT:
-            case CP_BACK:
-            case CP_VIEWTARGET:
-            case CP_PANINSIDE:
-                TriggerEvents(un);
-                break;
-            default:
-                break;
-        };
+        GFXBlendMode(SRCALPHA, INVSRCALPHA);
+        GFXEnable(TEXTURE0);
+
+        RestoreViewPort();
+
+        const bool blend_panels = configuration().graphics.blend_panels;
+        const bool blend_cockpit = configuration().graphics.blend_cockpit;
+        const bool drawChaseVDU = configuration().graphics.draw_vdus_from_chase_cam;
+        const bool drawPanVDU = configuration().graphics.draw_vdus_from_panning_cam;
+        const bool drawTgtVDU = configuration().graphics.draw_vdus_from_target_cam;
+        const bool drawPadVDU = configuration().graphics.draw_vdus_from_padlock_cam;
+
+        const bool drawChasecp = configuration().graphics.draw_cockpit_from_chase_cam;
+        const bool drawPancp = configuration().graphics.draw_cockpit_from_panning_cam;
+        const bool drawTgtcp = configuration().graphics.draw_cockpit_from_target_cam;
+        const bool drawPadcp = configuration().graphics.draw_cockpit_from_padlock_cam;
+
+        const float AlphaTestingCutoff = configuration().graphics.stars_alpha_test_cutoff_flt;
+        if (blend_cockpit) {
+            GFXAlphaTest(ALWAYS, 0);
+            GFXBlendMode(SRCALPHA, INVSRCALPHA);
+        } else {
+            GFXBlendMode(ONE, ZERO);
+            GFXAlphaTest(GREATER, AlphaTestingCutoff);
+        }
+        GFXColor4f(1, 1, 1, 1);
+        if (view < CP_CHASE) {
+            if (Pit[view]) {
+                Pit[view]->Draw();
+            }
+        } else if ((view == CP_CHASE
+                && drawChasecp)
+                || (view == CP_PAN && drawPancp) || (view == CP_TARGET && drawTgtcp)
+                || ((view == CP_VIEWTARGET || view == CP_PANINSIDE) && drawPadcp)) {
+            if (Pit[0]) {
+                Pit[0]->Draw();
+            }
+        }
+        if (blend_panels) {
+            GFXAlphaTest(ALWAYS, 0);
+            GFXBlendMode(SRCALPHA, INVSRCALPHA);
+        } else {
+            GFXBlendMode(ONE, ZERO);
+            GFXAlphaTest(GREATER, AlphaTestingCutoff);
+        }
+        GFXColor4f(1, 1, 1, 1);
         if (view == CP_FRONT
                 || (view == CP_CHASE
                         && drawChaseVDU)
                 || (view == CP_PAN && drawPanVDU) || (view == CP_TARGET && drawTgtVDU)
                 || ((view == CP_VIEWTARGET || view == CP_PANINSIDE) && drawPadVDU)) {
-            //only draw crosshairs for front view
-            DrawGauges(this, un, gauges, gauge_time, cockpit_time, text, textcol);
-            Radar::Sensor sensor(un);
-            DrawRadar(sensor, cockpit_time, radar_time, radarSprites, radarDisplay.get());
+            for (unsigned int j = 1; j < Panel.size(); j++) {
+                if (Panel[j]) {
+                    Panel[j]->Draw();
+                }
+            }
+        }
+        GFXAlphaTest(ALWAYS, 0);
+        GFXBlendMode(SRCALPHA, INVSRCALPHA);
+        GFXColor4f(1, 1, 1, 1);
+        bool die = true;
+        //draw target gauges
+        for (unsigned int vd = 0; vd < vdu.size(); vd++) {
+            if (vdu[vd]->getMode() == VDU::TARGET) {
+                if ((un = parent.GetUnit())) {
+                    Unit *target = parent.GetUnit()->Target();
+                    if (target != nullptr) {
+                        if (view == CP_FRONT
+                                || (view == CP_CHASE
+                                        && drawChaseVDU)
+                                || (view == CP_PAN
+                                        && drawPanVDU) || (view == CP_TARGET && drawTgtVDU)
+                                || ((view == CP_VIEWTARGET || view == CP_PANINSIDE)
+                                        && drawPadVDU)) {                                                                //{ //only draw crosshairs for front view
+                            //if (!UnitUtil::isSignificant(target)&&!UnitUtil::isSun(target)||UnitUtil::isCapitalShip(target)) //{
+                            DrawTargetGauges(target, gauges);
+                        }
+                    }
+                }
+            }
+        }
+        //draw unit gauges
+        if ((un = parent.GetUnit())) {
+            switch (view) {
+                case CP_FRONT:
+                case CP_LEFT:
+                case CP_RIGHT:
+                case CP_BACK:
+                case CP_VIEWTARGET:
+                case CP_PANINSIDE:
+                    TriggerEvents(un);
+                    break;
+                default:
+                    break;
+            };
+            if (view == CP_FRONT
+                    || (view == CP_CHASE
+                            && drawChaseVDU)
+                    || (view == CP_PAN && drawPanVDU) || (view == CP_TARGET && drawTgtVDU)
+                    || ((view == CP_VIEWTARGET || view == CP_PANINSIDE) && drawPadVDU)) {
+                //only draw crosshairs for front view
+                DrawGauges(this, un, gauges, gauge_time, cockpit_time, text, textcol);
+                Radar::Sensor sensor(un);
+                DrawRadar(sensor, cockpit_time, radar_time, radarSprites, radarDisplay.get());
 
-            GFXColor4f(1, 1, 1, 1);
-            for (unsigned int vd = 0; vd < vdu.size(); vd++) {
-                if (vdu[vd]) {
-                    vdu[vd]->Draw(this, un, textcol);
-                    GFXColor4f(1, 1, 1, 1);
-                    float damage = un->ship_functions.Value(Function::cockpit);
-                    if (vdu[vd]->staticable()) {
-                        if (damage < .985) {
-                            if (vdu_time[vd] >= 0) {
-                                if (damage > .001 && (cockpit_time > (vdu_time[vd] + (1 - damage)))) {
-                                    if (randomDouble() > SWITCH_CONST) {
-                                        vdu_time[vd] = -cockpit_time;
+                GFXColor4f(1, 1, 1, 1);
+                for (unsigned int vd = 0; vd < vdu.size(); vd++) {
+                    if (vdu[vd]) {
+                        vdu[vd]->Draw(this, un, textcol);
+                        GFXColor4f(1, 1, 1, 1);
+                        float damage = un->ship_functions.Value(Function::cockpit);
+                        if (vdu[vd]->staticable()) {
+                            if (damage < .985) {
+                                if (vdu_time[vd] >= 0) {
+                                    if (damage > .001 && (cockpit_time > (vdu_time[vd] + (1 - damage)))) {
+                                        if (randomDouble() > SWITCH_CONST) {
+                                            vdu_time[vd] = -cockpit_time;
+                                        }
                                     }
-                                }
-                            } else if (cockpit_time > ((1 - (-vdu_time[vd])) + (damage))) {
-                                if (randomDouble() > SWITCH_CONST) {
-                                    vdu_time[vd] = cockpit_time;
+                                } else if (cockpit_time > ((1 - (-vdu_time[vd])) + (damage))) {
+                                    if (randomDouble() > SWITCH_CONST) {
+                                        vdu_time[vd] = cockpit_time;
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            //process VDU, damage VDU, targetting VDU
-            //////////////////// DISPLAY CURRENT POSITION ////////////////////
-            if (configuration().graphics.hud.debug_position) {
-                TextPlane tp;
-                std::string str;
-                Unit *you = parent.GetUnit();
-                if (you) {
-                    str = (boost::format("Your Position: (%1%,%2%,%3%); Velocity: (%4%,%5%,%6%); Frame: %7%\n")
-                            % you->curr_physical_state.position.i
-                            % you->curr_physical_state.position.j
-                            % you->curr_physical_state.position.k
-                            % you->Velocity.i
-                            % you->Velocity.j
-                            % you->Velocity.k
-                            % getNewTime()).str();
-                    Unit *yourtarg = you->Target();
-                    if (yourtarg) {
-                        str += (boost::format("Target Position: (%1%,%2%,%3%); Velocity: (%4%,%5%,%6%); Now: %7%\n")
-                                % yourtarg->curr_physical_state.position.i
-                                % yourtarg->curr_physical_state.position.j
-                                % yourtarg->curr_physical_state.position.k
-                                % yourtarg->Velocity.i
-                                % yourtarg->Velocity.j
-                                % yourtarg->Velocity.k
-                                % queryTime()).str();
+                //process VDU, damage VDU, targetting VDU
+                //////////////////// DISPLAY CURRENT POSITION ////////////////////
+                if (configuration().graphics.hud.debug_position) {
+                    TextPlane tp;
+                    std::string str;
+                    Unit *you = parent.GetUnit();
+                    if (you) {
+                        str = (boost::format("Your Position: (%1%,%2%,%3%); Velocity: (%4%,%5%,%6%); Frame: %7%\n")
+                                % you->curr_physical_state.position.i
+                                % you->curr_physical_state.position.j
+                                % you->curr_physical_state.position.k
+                                % you->Velocity.i
+                                % you->Velocity.j
+                                % you->Velocity.k
+                                % getNewTime()).str();
+                        Unit *yourtarg = you->Target();
+                        if (yourtarg) {
+                            str += (boost::format("Target Position: (%1%,%2%,%3%); Velocity: (%4%,%5%,%6%); Now: %7%\n")
+                                    % yourtarg->curr_physical_state.position.i
+                                    % yourtarg->curr_physical_state.position.j
+                                    % yourtarg->curr_physical_state.position.k
+                                    % yourtarg->Velocity.i
+                                    % yourtarg->Velocity.j
+                                    % yourtarg->Velocity.k
+                                    % queryTime()).str();
+                        }
                     }
+                    tp.SetPos(-0.8, -0.8);
+                    tp.SetText(str);
+                    tp.Draw();
                 }
-                tp.SetPos(-0.8, -0.8);
-                tp.SetText(str);
-                tp.Draw();
+                //////////////////////////////////////////////////////////////////////////
             }
-            //////////////////////////////////////////////////////////////////////////
-        }
-        GFXColor4f(1, 1, 1, 1);
-        if (!un->Destroyed()) {
-            die = false;
-        }
-        if (un->Threat() != nullptr) {
-            un->Threaten(nullptr, 0);
-        }
-        if (_Universe->CurrentCockpit() < univmap.size()) {
-            univmap[_Universe->CurrentCockpit()].Draw();
-        }
-        //Draw the arrow to the target.
-        {
-            Unit *parent = nullptr;
-            if (!hide_hud && configuration().graphics.hud.draw_arrow_to_target && ((parent = this->parent.GetUnit()))) {
-                Radar::Sensor sensor(parent);
-                if ((view == CP_PAN
-                        && !configuration().graphics.hud.draw_arrow_on_pan_cam)
-                        || (view == CP_PANTARGET
-                                && !configuration().graphics.hud.draw_arrow_on_pan_target) || (view == CP_CHASE && !configuration()
-                        .graphics
-                        .hud
-                        .draw_arrow_on_chase_cam)) {
-                } else {
-                    DrawArrowToTarget(sensor, parent->Target(), projection_limit_x, projection_limit_y,
-                                      inv_screen_aspect_ratio);
-                    if (draw_star_destination_arrow
-                            && (destination_system_location.i || destination_system_location.j
-                                    || destination_system_location.k)) {
-                        GFXColorf(destination_system_color);
-                        DrawArrowToTarget(sensor, parent->ToLocalCoordinates(destination_system_location),
-                                          projection_limit_x, projection_limit_y,
-                                          inv_screen_aspect_ratio);
-                    }
-                }
-            }
-        }         //end: draw arrow
-    }
-    AutoLanding();
-    GFXColor4f(1, 1, 1, 1);
-    static float dietime = 0;
-    if (die) {
-        if (un) {
+            GFXColor4f(1, 1, 1, 1);
             if (!un->Destroyed()) {
                 die = false;
             }
-        }
-        if (die) {
-            if (text) {
-                GFXColor4f(1, 1, 1, 1);
-                text->SetSize(1, -1);
-                float x;
-                float y;
-                if (dietime == 0) {
-                    editingTextMessage = false;
-                    RestoreKB();
-                    if (respawnunit.size() > _Universe->CurrentCockpit()) {
-                        if (respawnunit[_Universe->CurrentCockpit()] == 1 && _Universe->numPlayers() == 1) {
-                            respawnunit[_Universe->CurrentCockpit()] = 0;
-                        }
-                    }
-                    text->GetCharSize(x, y);
-                    text->SetCharSize(x * 4, y * 4);
-                    text->SetPos(0 - (x * 2 * 14), 0 - (y * 2));
-                }
-                GFXColorf(textcol);
-                const bool show_died_text = configuration().graphics.show_respawn_text;
-                if (show_died_text) {
-                    text->Draw(
-                            "#ff5555You Have Died!\n#000000Press #8080FF;#000000 (semicolon) to respawn\nOr Press #8080FFEsc and 'q'#000000 to quit");
-                }
-                GFXColor4f(1, 1, 1, 1);
-
-                const float min_die_time = configuration().graphics.death_scene_time_flt;
-                if (dietime > min_die_time) {
-                    const std::string& death_menu_script = configuration().graphics.death_menu_script;
-                    if (death_menu_script.empty()) {
-                        static VSSprite DieSprite("died.sprite", BILINEAR, GFXTRUE);
-                        static VSSprite DieCompatSprite("died.spr", BILINEAR, GFXTRUE);
-                        GFXBlendMode(SRCALPHA, INVSRCALPHA);
-                        GFXEnable(TEXTURE0);
-                        if (DieSprite.LoadSuccess()) {
-                            DieSprite.Draw();
-                        } else {
-                            DieCompatSprite.Draw();
-                        }
+            if (un->Threat() != nullptr) {
+                un->Threaten(nullptr, 0);
+            }
+            if (_Universe->CurrentCockpit() < univmap.size()) {
+                univmap[_Universe->CurrentCockpit()].Draw();
+            }
+            //Draw the arrow to the target.
+            {
+                Unit *parent = nullptr;
+                if (!hide_hud && configuration().graphics.hud.draw_arrow_to_target && ((parent = this->parent.GetUnit()))) {
+                    Radar::Sensor sensor(parent);
+                    if ((view == CP_PAN
+                            && !configuration().graphics.hud.draw_arrow_on_pan_cam)
+                            || (view == CP_PANTARGET
+                                    && !configuration().graphics.hud.draw_arrow_on_pan_target) || (view == CP_CHASE && !configuration()
+                            .graphics
+                            .hud
+                            .draw_arrow_on_chase_cam)) {
                     } else {
-                        BaseUtil::LoadBaseInterface(death_menu_script);
-                        dietime = 0;
+                        DrawArrowToTarget(sensor, parent->Target(), projection_limit_x, projection_limit_y,
+                                          inv_screen_aspect_ratio);
+                        if (draw_star_destination_arrow
+                                && (destination_system_location.i || destination_system_location.j
+                                        || destination_system_location.k)) {
+                            GFXColorf(destination_system_color);
+                            DrawArrowToTarget(sensor, parent->ToLocalCoordinates(destination_system_location),
+                                              projection_limit_x, projection_limit_y,
+                                              inv_screen_aspect_ratio);
+                        }
                     }
                 }
-                dietime += GetElapsedTime();
-                SetView(CP_PAN);
-                CockpitKeys::YawLeft(std::string(), RELEASE);
-                CockpitKeys::YawRight(std::string(), RELEASE);
-                CockpitKeys::PitchUp(std::string(), RELEASE);
-                CockpitKeys::PitchDown(std::string(), RELEASE);
-                zoomfactor = dietime * 10;
-            }
-            QuitAllow = true;
-        } else {
+            }         //end: draw arrow
         }
-    } else if (dietime != 0) {
-        QuitAllow = false;
-        dietime = 0;
-    }
- 
-    GFXAlphaTest(ALWAYS, 0);
-    const bool mouseCursor = configuration().joystick.mouse_cursor;
-    const bool mousecursor_pancam = configuration().joystick.mouse_cursor_pancam;
-    const bool mousecursor_pantgt = configuration().joystick.mouse_cursor_pantgt;
-    const bool mousecursor_chasecam = configuration().joystick.mouse_cursor_chasecam;
-    if (mouseCursor && !hide_hud) {
-        if ((view == CP_PAN
-                && !mousecursor_pancam)
-                || (view == CP_PANTARGET && !mousecursor_pantgt) || (view == CP_CHASE && !mousecursor_chasecam)) {
-        } else {
-            // Mouse flight: draw the crosshair sprite at the mouse position as
-            // the aim point (glide mode; warp mode hides the cursor). Restored
-            // from the vs-05 behavior that commit 58b0fb148 removed.
-            GFXBlendMode(SRCALPHA, INVSRCALPHA);
-            GFXColor4f(1, 1, 1, 1);
-            GFXEnable(TEXTURE0);
-            const float deadband = configuration().joystick.mouse_deadband_flt;
-            const int reverse_spr = configuration().joystick.reverse_mouse_spr ? 1 : -1;
-            const std::string &spr_name = configuration().joystick.mouse_crosshair;
-            static VSSprite MouseVSSprite(spr_name.c_str(), BILINEAR, GFXTRUE);
-            float xcoord = (-1.0F + static_cast<float>(mousex) / (0.5F * configuration().graphics.resolution_x));
-            float ycoord = (-reverse_spr + static_cast<float>(reverse_spr * mousey) / (0.5F * configuration().graphics.resolution_y));
-            MouseVSSprite.SetPosition(xcoord, ycoord);
-            float xs, ys;
-            MouseVSSprite.GetSize(xs, ys);
-            if (xcoord < deadband && ycoord < deadband && xcoord > -deadband && ycoord > -deadband) {
-                // Near the center: shrink so the crosshair doesn't hide the
-                // target, but keep it visible so the player knows where the
-                // mouse actually is.
-                MouseVSSprite.SetSize(xs / 2, ys / 2);
-            } else if (xcoord < deadband && xcoord > -deadband) {
-                MouseVSSprite.SetSize(xs / 2, ys * 5 / 6);
-            } else if (ycoord < deadband && ycoord > -deadband) {
-                MouseVSSprite.SetSize(xs * 5 / 6, ys / 2);
-            }
-            MouseVSSprite.Draw();
-            MouseVSSprite.SetSize(xs, ys);
-        }
-    }
-    if (view < CP_CHASE && damage_flash_first == false && getNewTime() - shake_time < damage_flash_length) {
-        DrawDamageFlash(shake_type);
-    }
-    GFXHudMode(false);
-
-    {
-        //again, NAV computer is unaffected by FOV WARP-Link
-        float oldfov = AccessCamera()->GetFov();
-        AccessCamera()->SetFov(configuration().graphics.fov_flt);
-        AccessCamera()->UpdateGFXAgain();
-        DrawNavSystem(&ThisNav, AccessCamera(), cockpit_offset);
-        AccessCamera()->SetFov(oldfov);
-        AccessCamera()->UpdateGFXAgain();
-    }
-
-    // The quit and pause overlays are drawn after the nav system so that they end up
-    // in front of it, and through ImGui because the nav screen draws into an ImGui
-    // draw list, which the engine renders at the very end of the frame. An
-    // immediate-mode sprite would be painted over by it.
-    if (QuitAllow || getTimeCompression() < .5) {
-        ImDrawList *overlay_list = ImGui::GetBackgroundDrawList();
-        if (QuitAllow) {
-            if (!die) {
-                static VSSprite QuitSprite("quit.sprite", BILINEAR, GFXTRUE);
-                static VSSprite QuitCompatSprite("quit.spr", BILINEAR, GFXTRUE);
-
-                if (QuitSprite.LoadSuccess()) {
-                    QuitSprite.DrawWithImGui(overlay_list);
-                } else {
-                    QuitCompatSprite.DrawWithImGui(overlay_list);
+        AutoLanding();
+        GFXColor4f(1, 1, 1, 1);
+        static float dietime = 0;
+        if (die) {
+            if (un) {
+                if (!un->Destroyed()) {
+                    die = false;
                 }
             }
-        } else {
-            static VSSprite PauseSprite("pause.sprite", BILINEAR, GFXTRUE);
-            static VSSprite PauseCompatSprite("pause.spr", BILINEAR, GFXTRUE);
-            if (PauseSprite.LoadSuccess()) {
-                PauseSprite.DrawWithImGui(overlay_list);
+            if (die) {
+                if (text) {
+                    GFXColor4f(1, 1, 1, 1);
+                    text->SetSize(1, -1);
+                    float x;
+                    float y;
+                    if (dietime == 0) {
+                        editingTextMessage = false;
+                        RestoreKB();
+                        if (respawnunit.size() > _Universe->CurrentCockpit()) {
+                            if (respawnunit[_Universe->CurrentCockpit()] == 1 && _Universe->numPlayers() == 1) {
+                                respawnunit[_Universe->CurrentCockpit()] = 0;
+                            }
+                        }
+                        text->GetCharSize(x, y);
+                        text->SetCharSize(x * 4, y * 4);
+                        text->SetPos(0 - (x * 2 * 14), 0 - (y * 2));
+                    }
+                    GFXColorf(textcol);
+                    const bool show_died_text = configuration().graphics.show_respawn_text;
+                    if (show_died_text) {
+                        text->Draw(
+                                "#ff5555You Have Died!\n#000000Press #8080FF;#000000 (semicolon) to respawn\nOr Press #8080FFEsc and 'q'#000000 to quit");
+                    }
+                    GFXColor4f(1, 1, 1, 1);
+
+                    const float min_die_time = configuration().graphics.death_scene_time_flt;
+                    if (dietime > min_die_time) {
+                        const std::string& death_menu_script = configuration().graphics.death_menu_script;
+                        if (death_menu_script.empty()) {
+                            static VSSprite DieSprite("died.sprite", BILINEAR, GFXTRUE);
+                            static VSSprite DieCompatSprite("died.spr", BILINEAR, GFXTRUE);
+                            GFXBlendMode(SRCALPHA, INVSRCALPHA);
+                            GFXEnable(TEXTURE0);
+                            if (DieSprite.LoadSuccess()) {
+                                DieSprite.Draw();
+                            } else {
+                                DieCompatSprite.Draw();
+                            }
+                        } else {
+                            BaseUtil::LoadBaseInterface(death_menu_script);
+                            dietime = 0;
+                        }
+                    }
+                    dietime += GetElapsedTime();
+                    SetView(CP_PAN);
+                    CockpitKeys::YawLeft(std::string(), RELEASE);
+                    CockpitKeys::YawRight(std::string(), RELEASE);
+                    CockpitKeys::PitchUp(std::string(), RELEASE);
+                    CockpitKeys::PitchDown(std::string(), RELEASE);
+                    zoomfactor = dietime * 10;
+                }
+                QuitAllow = true;
             } else {
-                PauseCompatSprite.DrawWithImGui(overlay_list);
+            }
+        } else if (dietime != 0) {
+            QuitAllow = false;
+            dietime = 0;
+        }
+ 
+        GFXAlphaTest(ALWAYS, 0);
+        const bool mouseCursor = configuration().joystick.mouse_cursor;
+        const bool mousecursor_pancam = configuration().joystick.mouse_cursor_pancam;
+        const bool mousecursor_pantgt = configuration().joystick.mouse_cursor_pantgt;
+        const bool mousecursor_chasecam = configuration().joystick.mouse_cursor_chasecam;
+        if (mouseCursor && !hide_hud) {
+            if ((view == CP_PAN
+                    && !mousecursor_pancam)
+                    || (view == CP_PANTARGET && !mousecursor_pantgt) || (view == CP_CHASE && !mousecursor_chasecam)) {
+            } else {
+                // Mouse flight: draw the crosshair sprite at the mouse position as
+                // the aim point (glide mode; warp mode hides the cursor). Restored
+                // from the vs-05 behavior that commit 58b0fb148 removed.
+                GFXBlendMode(SRCALPHA, INVSRCALPHA);
+                GFXColor4f(1, 1, 1, 1);
+                GFXEnable(TEXTURE0);
+                const float deadband = configuration().joystick.mouse_deadband_flt;
+                const int reverse_spr = configuration().joystick.reverse_mouse_spr ? 1 : -1;
+                const std::string &spr_name = configuration().joystick.mouse_crosshair;
+                static VSSprite MouseVSSprite(spr_name.c_str(), BILINEAR, GFXTRUE);
+                float xcoord = (-1.0F + static_cast<float>(mousex) / (0.5F * configuration().graphics.resolution_x));
+                float ycoord = (-reverse_spr + static_cast<float>(reverse_spr * mousey) / (0.5F * configuration().graphics.resolution_y));
+                MouseVSSprite.SetPosition(xcoord, ycoord);
+                float xs, ys;
+                MouseVSSprite.GetSize(xs, ys);
+                if (xcoord < deadband && ycoord < deadband && xcoord > -deadband && ycoord > -deadband) {
+                    // Near the center: shrink so the crosshair doesn't hide the
+                    // target, but keep it visible so the player knows where the
+                    // mouse actually is.
+                    MouseVSSprite.SetSize(xs / 2, ys / 2);
+                } else if (xcoord < deadband && xcoord > -deadband) {
+                    MouseVSSprite.SetSize(xs / 2, ys * 5 / 6);
+                } else if (ycoord < deadband && ycoord > -deadband) {
+                    MouseVSSprite.SetSize(xs * 5 / 6, ys / 2);
+                }
+                MouseVSSprite.Draw();
+                MouseVSSprite.SetSize(xs, ys);
             }
         }
-    }
+        if (view < CP_CHASE && damage_flash_first == false && getNewTime() - shake_time < damage_flash_length) {
+            DrawDamageFlash(shake_type);
+        }
+        GFXHudMode(false);
+        StereoCamera::EndHudPanel();
 
-    // Optional FPS readout, drawn over everything. Some cockpits' own layouts carry an FPS
-    // display already; this one is there whatever the cockpit art does. The graphics option
-    // decides whether an FPS counter is shown at all, so the two go on and off together.
-    if (configuration().graphics.show_fps) {
-        const float fps = LookupUnitStat(UnitImages<void>::COCKPIT_FPS, GetParent());
-        char fps_text[32];
-        snprintf(fps_text, sizeof(fps_text), "FPS: %.1f", fps);
-        ImGui::GetForegroundDrawList()->AddText(ImVec2(10.0f, 10.0f), IM_COL32(255, 255, 255, 255), fps_text);
+        {
+            //again, NAV computer is unaffected by FOV WARP-Link
+            float oldfov = AccessCamera()->GetFov();
+            AccessCamera()->SetFov(configuration().graphics.fov_flt);
+            AccessCamera()->UpdateGFXAgain();
+            DrawNavSystem(&ThisNav, AccessCamera(), cockpit_offset);
+            AccessCamera()->SetFov(oldfov);
+            AccessCamera()->UpdateGFXAgain();
+        }
+
+        // The quit and pause overlays are drawn after the nav system so that they end up
+        // in front of it, and through ImGui because the nav screen draws into an ImGui
+        // draw list, which the engine renders at the very end of the frame. An
+        // immediate-mode sprite would be painted over by it.
+        if (QuitAllow || getTimeCompression() < .5) {
+            ImDrawList *overlay_list = ImGui::GetBackgroundDrawList();
+            if (QuitAllow) {
+                if (!die) {
+                    static VSSprite QuitSprite("quit.sprite", BILINEAR, GFXTRUE);
+                    static VSSprite QuitCompatSprite("quit.spr", BILINEAR, GFXTRUE);
+
+                    if (QuitSprite.LoadSuccess()) {
+                        QuitSprite.DrawWithImGui(overlay_list);
+                    } else {
+                        QuitCompatSprite.DrawWithImGui(overlay_list);
+                    }
+                }
+            } else {
+                static VSSprite PauseSprite("pause.sprite", BILINEAR, GFXTRUE);
+                static VSSprite PauseCompatSprite("pause.spr", BILINEAR, GFXTRUE);
+                if (PauseSprite.LoadSuccess()) {
+                    PauseSprite.DrawWithImGui(overlay_list);
+                } else {
+                    PauseCompatSprite.DrawWithImGui(overlay_list);
+                }
+            }
+        }
+
+        // Optional FPS readout, drawn over everything. Some cockpits' own layouts carry an FPS
+        // display already; this one is there whatever the cockpit art does. The graphics option
+        // decides whether an FPS counter is shown at all, so the two go on and off together.
+        if (configuration().graphics.show_fps) {
+            const float fps = LookupUnitStat(UnitImages<void>::COCKPIT_FPS, GetParent());
+            char fps_text[32];
+            snprintf(fps_text, sizeof(fps_text), "FPS: %.1f", fps);
+            ImGui::GetForegroundDrawList()->AddText(ImVec2(10.0f, 10.0f), IM_COL32(255, 255, 255, 255), fps_text);
+        }
     }
 
     GFXEnable(DEPTHWRITE);

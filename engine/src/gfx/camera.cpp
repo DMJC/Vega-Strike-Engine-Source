@@ -27,6 +27,7 @@
 
 
 #include "gfx/camera.h"
+#include "gfx/stereo_camera.h"
 #include "cmd/unit_generic.h" ///for GetUnit ();
 #include "gfx_generic/matrix.h"
 
@@ -104,11 +105,18 @@ void Camera::UpdateGFX(GFXBOOL clip,
     }
     GFXLoadIdentity(PROJECTION);
     //FIXMEGFXLoadIdentity(VIEW);
+    // In VR, the eye being drawn is a sub-camera of this one: it keeps this
+    // camera's aim and near/far planes and adds the headset's eye on top
+    const StereoCamera *eye = StereoCamera::Active();
     switch (projectionType) {
         case Camera::PERSPECTIVE:
             znear = (overrideZFrustum ? overrideZNear : configuration().graphics.znear_flt);
             zfar = (overrideZFrustum ? overrideZFar : configuration().graphics.zfar_flt * (clip ? 1 : ZFARCONST));
 
+            if (eye) {
+                eye->ApplyProjection(znear, zfar);
+                break;
+            }
             GFXPerspective(zoom * fov,
                     configuration().graphics.aspect_flt,
                     znear,
@@ -124,7 +132,11 @@ void Camera::UpdateGFX(GFXBOOL clip,
             GFXParallel(configuration().graphics.aspect_flt * -zoom, configuration().graphics.aspect_flt * zoom, -zoom, zoom, znear, zfar);
             break;
     }
-    GFXLookAt(-R, centerCamera ? QVector(0, 0, 0) : Coord, Q);
+    if (eye && projectionType == Camera::PERSPECTIVE) {
+        eye->ApplyView(Coord, R, Q, centerCamera);
+    } else {
+        GFXLookAt(-R, centerCamera ? QVector(0, 0, 0) : Coord, Q);
+    }
     if (updateFrustum) {
         GFXCalculateFrustum();
     }
