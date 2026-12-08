@@ -247,6 +247,25 @@ void FireKeyboard::SetShieldsTwoThird(const KBData &, KBSTATE k) {
     }
 }
 
+void FireKeyboard::CycleShieldPower(const KBData &, KBSTATE k) {
+    if (k == PRESS) {
+        static soundContainer sc;
+        if (sc.sound < 0) {
+            static string str = configuration().cockpit_audio.shield;
+            sc.loadsound(str);
+        }
+        sc.playsound();
+        float &power = g().shieldpowerstate;
+        if (power > 0.8f) {
+            power = 2. / 3;
+        } else if (power > 0.5f) {
+            power = 1. / 3;
+        } else {
+            power = 1;
+        }
+    }
+}
+
 void FireKeyboard::ToggleGlow(const KBData &, KBSTATE k) {
     if (k == PRESS) {
         g().toggleglow = PRESS;

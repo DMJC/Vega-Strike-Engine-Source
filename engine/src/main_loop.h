@@ -58,6 +58,7 @@ void CommModeVDU(const KBData &, KBSTATE);
 void ObjectiveModeVDU(const KBData &, KBSTATE);
 void TargetModeVDU(const KBData &, KBSTATE);
 void ManifestModeVDU(const KBData &, KBSTATE);
+void ShieldModeVDU(const KBData &, KBSTATE);
 void DamageModeVDU(const KBData &, KBSTATE);
 void GunModeVDU(const KBData &, KBSTATE);
 void MissileModeVDU(const KBData &, KBSTATE);

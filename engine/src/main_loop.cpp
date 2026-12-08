@@ -673,6 +673,22 @@ void ManifestModeVDU(const KBData &, KBSTATE newState) {
     }
 }
 
+void ShieldModeVDU(const KBData &data, KBSTATE newState) {
+    // The first press shows the shields; pressed while they are showing, it changes their power
+    if (newState == PRESS) {
+        Cockpit *cockpit = _Universe->AccessCockpit();
+        bool showing = false;
+        for (int i = 0; i < 4; ++i) {
+            showing = showing || cockpit->getVDUMode(i) == VDU::SHIELD;
+        }
+        if (showing) {
+            FireKeyboard::CycleShieldPower(data, newState);
+        } else {
+            SwitchVDUTo(VDU::SHIELD);
+        }
+    }
+}
+
 void GunModeVDU(const KBData &s, KBSTATE newState) {
     if (newState == PRESS) {
         SwitchVDUTo(VDU::WEAPON);

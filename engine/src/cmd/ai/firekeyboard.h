@@ -53,6 +53,8 @@ public:
     static void SetShieldsOff(const KBData &, KBSTATE);
     static void SetShieldsOneThird(const KBData &, KBSTATE);
     static void SetShieldsTwoThird(const KBData &, KBSTATE);
+    /// Steps shield power down a third at a time: full, 2/3, 1/3, then full again
+    static void CycleShieldPower(const KBData &, KBSTATE);
     static void ToggleGlow(const KBData &, KBSTATE);
     static void ToggleWarpDrive(const KBData &, KBSTATE);
     static void ToggleAutotracking(const KBData &, KBSTATE);

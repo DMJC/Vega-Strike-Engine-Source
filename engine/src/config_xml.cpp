@@ -645,6 +645,7 @@ CommandMap initGlobalCommandMap() {
     commandMap["Cockpit::CommMode"] = CockpitKeys::CommModeVDU;
     commandMap["Cockpit::TargetMode"] = CockpitKeys::TargetModeVDU;
     commandMap["Cockpit::ManifestMode"] = CockpitKeys::ManifestModeVDU;
+    commandMap["Cockpit::ShieldMode"] = CockpitKeys::ShieldModeVDU;
     commandMap["Cockpit::ViewMode"] = CockpitKeys::ViewModeVDU;
     commandMap["Cockpit::DamageMode"] = CockpitKeys::DamageModeVDU;
     commandMap["Cockpit::GunMode"] = CockpitKeys::GunModeVDU;
