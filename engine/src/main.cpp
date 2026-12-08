@@ -30,6 +30,7 @@
 #include <boost/python.hpp>
 
 #include <Python.h>
+#include <algorithm>
 #include <boost/program_options.hpp>
 #include "audio/test.h"
 #if defined (HAVE_SDL)
@@ -432,6 +433,17 @@ void bootstrap_draw(const std::string &message, Animation *newSplashScreen) {
         return;
     }
 
+    // Every texture loaded comes through here, and each redraw can wait for the
+    // screen's refresh (several times, once the swap chain is full). Progress
+    // messages are drawn at most ten times a second, and less often when drawing
+    // is slow, so the redraws take no more than about a tenth of the loading
+    // time. A call that names a splash screen is always drawn.
+    static Uint64 next_draw_time = 0;
+    const Uint64 draw_start_time = SDL_GetTicks();
+    if (newSplashScreen == nullptr && draw_start_time < next_draw_time) {
+        return;
+    }
+
     reentryWatchdog = true;
     if (newSplashScreen != nullptr) {
         ani = newSplashScreen;
@@ -526,6 +538,9 @@ void bootstrap_draw(const std::string &message, Animation *newSplashScreen) {
 
     GFXHudMode(GFXFALSE);
     GFXEndScene();
+
+    const Uint64 draw_end_time = SDL_GetTicks();
+    next_draw_time = draw_end_time + std::max<Uint64>(100, 10 * (draw_end_time - draw_start_time));
 
     reentryWatchdog = false;
 }
