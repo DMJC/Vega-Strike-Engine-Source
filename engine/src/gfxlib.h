@@ -567,6 +567,19 @@ struct GFXJumpVortex {
 ///Draws vortices additively with the current projection, testing against (not writing) depth
 void GFXDrawJumpVortices(const std::vector<GFXJumpVortex> &vortices);
 
+///The pilot's view of a jump: a white-out, then a tunnel (see gldrv/gl_jump_vortex.cpp)
+struct GFXJumpTunnel {
+    float time = 0;             ///seconds since the white-out began
+    float white = 0;            ///white-out cover, 0..1
+    float tunnel = 0;           ///tunnel cover, 0..1
+    float exit = 0;             ///how far the exit has opened, 0..1
+    float streaks = 0;          ///speed lines, 0..1
+    float seed = 0;             ///0..1, so each jump differs
+};
+
+///Draws the jump tunnel over the whole of the current viewport
+void GFXDrawJumpTunnel(const GFXJumpTunnel &tunnel);
+
 int GFXCreateProgram(const char *vertex, const char *fragment, const char *extra_defines);
 void GFXDestroyProgram(int program);
 //program created if necessary and active

@@ -88,6 +88,8 @@
 #include "cmd/mount_size.h"
 #include "cmd/weapon_info.h"
 #include "gfx/cockpit_gfx.h"
+#include "gfx/jump_tunnel.h"
+#include "gfx/jump_vortex.h"
 #include "cmd/dock_utils.h"
 #include "cmd/docking_cutscenes.h"
 #include "src/vega_cast_utils.h"
@@ -2758,11 +2760,18 @@ void GameCockpit::OnJumpBegin(Unit *ship) {
     if (ship->IsPlayerShip()) {
         radarDisplay->OnJumpBegin();
     }
+    // The pilot sees their own jump from the inside, when the data set uses the procedural vortex
+    if (ship == GetParent() && JumpVortex::IsVortexName(configuration().graphics.jump_gate)) {
+        JumpTunnel::Begin(ship->jump_drive.Delay());
+    }
 }
 
 void GameCockpit::OnJumpEnd(Unit *ship) {
     if (ship->IsPlayerShip()) {
         radarDisplay->OnJumpEnd();
+    }
+    if (ship == GetParent()) {
+        JumpTunnel::Arrive();
     }
 }
 

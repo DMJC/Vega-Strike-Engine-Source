@@ -76,6 +76,7 @@
 #include "gfx/aux_texture.h"
 #include "gfx/star.h"
 #include "gfx/cockpit.h"
+#include "gfx/jump_tunnel.h"
 #include "gfx/occlusion.h"
 #include "gfx_generic/vec.h"
 #include "gfx_generic/cockpit_generic.h"
@@ -515,6 +516,8 @@ void StarSystem::Draw(bool DrawCockpit) {
     Halo::ProcessDrawQueue();
     particleTrail.DrawAndUpdate();
     StarSystem::DrawJumpStars();
+    // The pilot's view of their own jump covers the scene; the cockpit and HUD stay on top
+    JumpTunnel::Draw();
     ConditionalCursorDraw(false);
     if (DrawCockpit) {
         _Universe->AccessCockpit()->Draw();

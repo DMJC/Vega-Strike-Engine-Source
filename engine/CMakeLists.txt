@@ -377,6 +377,7 @@ SET(LIBGFXCLIENT_SOURCES
     src/gfx/halo.cpp
     src/gfx/planet_halo.cpp
     src/gfx/jump_vortex.cpp
+    src/gfx/jump_tunnel.cpp
     src/gfx/hud.cpp
     src/gfx/jpeg_memory.cpp
     src/gfx/loc_select.cpp
