@@ -994,6 +994,13 @@ void GFXTextureCoordGenMode(int stage, GFXTEXTURECOORDMODE tex, const float para
     }
 }
 
+unsigned int GFXTextureGLName(int handle) {
+    if (handle < 0 || handle >= static_cast<int>(textures.size()) || !textures[handle].alive) {
+        return 0;
+    }
+    return textures[handle].name;
+}
+
 void /*GFXDRVAPI*/ GFXSelectTexture(int handle, int stage) {
     if (stage && stage >= static_cast<int>(gl_options.Multitexture)) {
         return;

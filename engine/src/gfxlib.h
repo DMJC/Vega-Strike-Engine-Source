@@ -319,6 +319,9 @@ void /*GFXDRVAPI*/ GFXDestroyAllTextures();
 ///Selects the current texture as being "active" so further drawn objects will have it
 void /*GFXDRVAPI*/ GFXSelectTexture(int handle, int stage = 0);
 
+///The GL texture behind texture `handle` (0 if there is none), for native programs that bind it themselves
+unsigned int /*GFXDRVAPI*/ GFXTextureGLName(int handle);
+
 ///Screen capture (FIXME)
 GFXBOOL /*GFXDRVAPI*/ GFXCapture(char *filename);
 
@@ -540,6 +543,29 @@ struct GFXPlanetHalo {
 
 ///Draws halos with the current projection, testing against (not writing) depth
 void GFXDrawPlanetHalos(const std::vector<GFXPlanetHalo> &halos);
+
+///A swirling plasma vortex, the jump drive's portal (see gldrv/gl_jump_vortex.cpp)
+struct GFXJumpVortex {
+    Vector center;              ///centre of its mouth relative to the camera, metres
+    Vector right{1, 0, 0};      ///unit axes of the mouth's plane...
+    Vector up{0, 1, 0};
+    Vector forward{0, 0, 1};    ///...and the unit axis the cone recedes along
+    float cone_radius = 0;      ///radius of the cone's mouth, metres (0: no cone)
+    float cone_depth = 0;       ///depth of its apex, in radii
+    float cloud_radius = 0;     ///radius of the energy cloud, metres
+    float picture_radius = 0;   ///half-size of the picture's square, metres
+    float time = 0;             ///seconds since the cone appeared: its spin and turbulence
+    float cloud_time = 0;       ///seconds since the energy cloud began
+    float intensity = 0;        ///brightness of the cone and core
+    float cloud_level = 0;      ///brightness of the energy cloud
+    float picture_level = 0;    ///brightness of the picture
+    float picture_angle = 0;    ///radians the picture has turned
+    unsigned int picture_texture = 0;   ///GL texture of the picture (0: none)
+    float seed = 0;             ///0..1: offsets the noise so no two vortices look alike
+};
+
+///Draws vortices additively with the current projection, testing against (not writing) depth
+void GFXDrawJumpVortices(const std::vector<GFXJumpVortex> &vortices);
 
 int GFXCreateProgram(const char *vertex, const char *fragment, const char *extra_defines);
 void GFXDestroyProgram(int program);
