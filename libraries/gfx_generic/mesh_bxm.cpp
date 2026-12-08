@@ -30,6 +30,7 @@
 #include "gfx_generic/mesh_bxm.h"
 #include "gfx_generic/mesh.h"
 #include "gfx_generic/mesh_xml.h"
+#include "gfx_generic/mesh_animation.h"
 
 #include "root_generic/configxml.h"
 
@@ -1064,6 +1065,18 @@ vector<Mesh *> Mesh::LoadMeshes(VSFileSystem::VSFile &Inputfile,
             //End Geometry
             //go to next mesh
             bxmfprintf(Outputfile, "</Mesh>\n");
+#ifndef STANDALONE
+            // Anything between the geometry and the mesh's end is animation
+            {
+                const uint32bit meshendword = meshbeginword + (meshlength / 4);
+                const bool triangles_only = xml.quads.empty() && xml.lines.empty() && xml.tristrips.empty()
+                        && xml.trifans.empty() && xml.quadstrips.empty() && xml.linestrips.empty();
+                if (meshendword > word32index && meshendword <= Inputlength / 4 && triangles_only) {
+                    mesh->animation = ReadMeshAnimation(inmemfile + word32index, meshendword - word32index,
+                            xml.vertices.size(), hash_name);
+                }
+            }
+#endif
             mesh->PostProcessLoading(&xml, overrideTextures);
             word32index = meshbeginword + (meshlength / 4);
         }
@@ -1077,6 +1090,18 @@ vector<Mesh *> Mesh::LoadMeshes(VSFileSystem::VSFile &Inputfile,
         }
         output.back()->numlods = output.back()->orig->numlods = meshes.back().num;
     }
+#ifndef STANDALONE
+    // ... and after the last record, the skeleton
+    if (word32index < Inputlength / 4) {
+        const std::shared_ptr<MeshSkeleton> skeleton =
+                ReadMeshSkeleton(inmemfile + word32index, Inputlength / 4 - word32index, hash_name);
+        for (Mesh *mesh : output) {
+            if (mesh->animation) {
+                mesh->animation->skeleton = skeleton;
+            }
+        }
+    }
+#endif
     free(inmemfile);
     inmemfile = NULL;
 #ifndef STANDALONE

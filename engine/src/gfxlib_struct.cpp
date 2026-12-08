@@ -234,6 +234,13 @@ void GFXVertexList::DrawOnce() {
     EndDrawState(GFXFALSE);
 }
 
+void GFXVertexList::DrawRaw() {
+    BeginDrawState(GFXFALSE);
+    if (numVertices && draw_plan != nullptr) {
+        vsgl::DrawCommands(draw_plan->commands, 0);
+    }
+}
+
 void GFXVertexList::Draw() {
     Draw(mode, index, numlists, offsets);
 }

@@ -27,6 +27,7 @@
 #ifndef VEGA_STRIKE_ENGINE_GFX_MESH_H
 #define VEGA_STRIKE_ENGINE_GFX_MESH_H
 
+#include <memory>
 #include <string>
 #include <vector>
 #include "root_generic/xml_support.h"
@@ -48,6 +49,7 @@ class GFXVertexList;
 class GFXQuadstrip;
 struct GFXMaterial;
 class BoundingBox;
+struct MeshAnimation;
 
 #define MESH_HASTHABLE_SIZE (503)
 
@@ -209,6 +211,7 @@ protected:
     int numsquadlogo;
 ///tri,quad,line, strips, etc
     GFXVertexList *vlist;
+    std::shared_ptr<MeshAnimation> animation;
 ///The number of the appropriate material for this mesh (default 0)
     unsigned int myMatNum;
 ///The technique used to render this mesh
@@ -256,6 +259,12 @@ private:
 public:
     Mesh();
     Mesh(const Mesh &m);
+
+///Bone weights and shape keys, null if the mesh has none (see mesh_animation.h and gfx/mesh_deform.h)
+    MeshAnimation *getAnimation() const {
+        return animation.get();
+    }
+
 
     GFXVertexList *getVertexList() const;
     void setVertexList(GFXVertexList *_vlist);

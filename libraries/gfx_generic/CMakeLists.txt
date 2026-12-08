@@ -40,6 +40,8 @@ ADD_LIBRARY(vegastrike_gfx_generic STATIC
         matrix.h
         mesh_bxm.cpp
         mesh_bxm.h
+        mesh_animation.cpp
+        mesh_animation.h
         mesh_poly.cpp
         mesh_xml.cpp
         mesh_xml.h

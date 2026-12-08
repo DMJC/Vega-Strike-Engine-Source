@@ -1022,6 +1022,11 @@ public:
     int GetNumLists() const;
     bool hasColor() const;
 
+    ///The buffer object the vertices are drawn from
+    unsigned int GetVertexBuffer() const {
+        return static_cast<unsigned int>(vbo_data);
+    }
+
     int GetNumVertices() const {
         return numVertices;
     }
@@ -1045,6 +1050,8 @@ public:
 ///Loads draw state and prepares to draw only once
     void DrawOnce();
     virtual void EndDrawState(GFXBOOL lock = GFXTRUE);
+///Draws with whatever program and state are set, touching neither
+    void DrawRaw();
 ///returns a packed vertex list with number of polys and number of tries to passed in arguments. Useful for getting vertex info from a mesh
     virtual void GetPolys(GFXVertex **vert, int *numPolys, int *numTris);
 };

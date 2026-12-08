@@ -28,6 +28,7 @@
 
 #include "gfx_generic/mesh.h"
 #include "gfx_generic/mesh_xml.h"
+#include "gfx_generic/mesh_animation.h"
 #include "gfx/aux_texture.h"
 #include "gfx/aux_logo.h"
 #include "src/vegastrike.h"
@@ -1999,8 +2000,16 @@ void Mesh::PostProcessLoading(MeshXML *xml, const vector<string> &textureOverrid
     for (i = 0; i < index; ++i) {
         updateMax(mn, mx, vertexlist[i]);
     }
-    //begin tangent calculations if necessary
-    if (!xml->usetangents) {
+    if (animation) {
+        // One vertex per file vertex: the animation data refers to them by number
+        vertexlist = xml->vertices;
+        ClearTangents(vertexlist);
+        vector<float> weights(vertexlist.size(), 0.f);
+        vector<int> indices(xml->triind.begin(), xml->triind.end());
+        SumTangents(vertexlist, indices, 0, indices.size(), GFXTRI, weights);
+        NormalizeTangents(vertexlist, weights);
+        totalvertexsize = vertexlist.size();
+    } else if (!xml->usetangents) {
         ClearTangents(vertexlist);
 
         vector<float> weights;
@@ -2045,7 +2054,16 @@ void Mesh::PostProcessLoading(MeshXML *xml, const vector<string> &textureOverrid
     if (o_index || index) {
         radialSize = .5 * (mx - mn).Magnitude();
     }
-    if (xml->sharevert) {
+    if (animation) {
+        animation->rest = vertexlist;
+        animation->scale = xml->scale.i;
+        vlist = new GFXVertexList(
+                (polytypes.size() ? &polytypes[0] : 0),
+                vertexlist.size(),
+                (vertexlist.size() ? &vertexlist[0] : 0), o_index,
+                (poly_offsets.size() ? &poly_offsets[0] : 0), true,
+                (ind.size() ? &ind[0] : 0));
+    } else if (xml->sharevert) {
         vlist = new GFXVertexList(
                 (polytypes.size() ? &polytypes[0] : 0),
                 xml->vertices.size(),

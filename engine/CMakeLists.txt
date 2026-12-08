@@ -365,6 +365,7 @@ SET(LIBGFXCLIENT_SOURCES
     src/gfx/background.cpp
     src/gfx/camera.cpp
     src/gfx/cockpit_display.cpp
+    src/gfx/mesh_deform.cpp
     src/gfx/stereo_camera.cpp
     src/gfx/xr_device.cpp
     src/gfx/cockpit_xml.cpp
