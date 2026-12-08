@@ -1,0 +1,17 @@
+schema_version = "1.0.0"
+
+id = "io_vegastrike"
+version = "1.1.2"
+name = "Vega Strike Ships and Cockpits"
+tagline = "Vega Strike meshes, ships with hardpoints, and 3D cockpits"
+maintainer = "Vega Strike contributors"
+type = "add-on"
+website = "https://github.com/vegastrike/Vega-Strike-Engine-Source"
+tags = ["Import-Export", "Game Engine"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Read and write meshes, textures, units.json and cockpit files"
