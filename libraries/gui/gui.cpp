@@ -129,7 +129,11 @@ void ImGui_ApplyPendingFontSize() {
 }
 
 void CleanupGui() {
-    // Cleanup
+    // Nothing to clean up if the game exits before the window (and ImGui) is
+    // set up, e.g. on a fatal error while loading the unit tables
+    if (!gui_initialized) {
+        return;
+    }
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
