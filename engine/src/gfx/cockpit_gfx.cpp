@@ -39,6 +39,9 @@
 #include "gfx/camera.h"
 #include "gfx/gauge.h"
 #include "gfx/cockpit_gfx_utils.h"
+#include "gfx/cockpit_display.h"
+#include <boost/format.hpp>  // DEBUG(speed text)
+#include "src/vs_logging.h"  // DEBUG(speed text)
 #include "resource/random_utils.h"
 #include "root_generic/configxml.h"
 #include "root_generic/vega_random.h"
@@ -325,7 +328,8 @@ void DrawGauges( GameCockpit *cockpit, Unit *un, Gauge *gauges[],
                  GFXColor textcol) {
     int i;
     for (i = 0; i < UnitImages< void >::TARGETSHIELDF; i++) {
-        if (gauges[i]) {
+        if (gauges[i] && cockpit->GaugeShown( i )) {
+            DisplayScope on_display(cockpit->Displays(), gauges[i]);
             gauges[i]->Draw( cockpit->LookupUnitStat( i, un ) );
             float damage =
                 un->ship_functions.Value(Function::cockpit);
@@ -359,6 +363,7 @@ void DrawGauges( GameCockpit *cockpit, Unit *un, Gauge *gauges[],
             continue;
         }
         if (gauges[i]) {
+            DisplayScope on_display(cockpit->Displays(), gauges[i]);
             float sx, sy, px, py;
             gauges[i]->GetSize( sx, sy );
             gauges[i]->GetPosition( px, py );
@@ -377,13 +382,34 @@ void DrawGauges( GameCockpit *cockpit, Unit *un, Gauge *gauges[],
             }
             if (i == UnitImages< void >::MASSEFFECT)
                 sprintf( ourchar, "MASS:%.0f%% (base)", tmp );
+            // label="KPS" in the .cpt: "KPS 250"
+            const std::string &label = cockpit->GaugeLabel( i );
+            if (!label.empty()) {
+                const std::string labelled = label + " " + ourchar;
+                snprintf( ourchar, sizeof(ourchar), "%s", labelled.c_str() );
+            }
             GFXColorf( textcol );
             text->SetSize( 2, -2 );
+            {   // DEBUG(speed text): remove once the Excalibur speed screens work
+                static int debug_frames[UnitImages< void >::NUMGAUGES] = {};
+                if ((i == UnitImages< void >::KPS || i == UnitImages< void >::SETKPS) && (debug_frames[i]++ % 600) == 0) {
+                    VS_LOG(warning, (boost::format("DEBUG speed text: gauge %1% '%2%' on_display=%3% size=%4%x%5% pos=%6%,%7%")
+                            % i % ourchar % on_display.OnDisplay() % sx % sy % px % py));
+                }
+            }
+            // color="..." in the .cpt
+            const GFXColor &gauge_color = cockpit->GaugeColor( i );
+            const ImU32 cockpit_text_color = text->color;
+            if (gauge_color.a >= 0) {
+                text->color = static_cast<ImU32>(gauge_color);
+            }
             text->Draw( string( ourchar ), 0, false, false, automatte );
+            text->color = cockpit_text_color;
         }
     }
     for (i = UnitImages< void >::AUTOPILOT_MODAL; i < UnitImages< void >::NUMGAUGES; i++) {
         if (gauges[i]) {
+            DisplayScope on_display(cockpit->Displays(), gauges[i]);
             float sx, sy, px, py;
             gauges[i]->GetSize( sx, sy );
             gauges[i]->GetPosition( px, py );
@@ -536,12 +562,14 @@ bool DrawNavSystem(NavigationSystem* nav_system, Camera* camera, float cockpit_o
 
 void DrawRadar(const Radar::Sensor& sensor, float  cockpit_time, float radar_time,
                VSSprite *radarSprites[2],
-               Radar::Display* radarDisplay)
+               Radar::Display* radarDisplay, const CockpitDisplays *displays)
 {
     assert(radarDisplay);
 
     if (radarSprites[0] || radarSprites[1])
     {
+        // On the cockpit mesh, the radar goes on the display its (front) sprite names
+        DisplayScope on_display(displays, radarSprites[0] ? radarSprites[0] : radarSprites[1]);
         GFXDisable(TEXTURE0);
         GFXDisable(LIGHTING);
 
@@ -886,11 +914,12 @@ void DrawTurretTargetBoxes(const Radar::Sensor& sensor)
 }
 
 
-void DrawTargetGauges( Unit *target, Gauge *gauges[] )
+void DrawTargetGauges( Unit *target, Gauge *gauges[], const CockpitDisplays *displays )
 {
     int i;
     for (i = UnitImages< void >::TARGETSHIELDF; i < UnitImages< void >::KPS; i++) {
         if (gauges[i]) {
+            DisplayScope on_display(displays, gauges[i]);
             gauges[i]->Draw( LookupTargetStat(i, target) );
         }
     }

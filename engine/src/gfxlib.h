@@ -318,6 +318,11 @@ void /*GFXDRVAPI*/ GFXDestroyAllTextures();
 
 ///Selects the current texture as being "active" so further drawn objects will have it
 void /*GFXDRVAPI*/ GFXSelectTexture(int handle, int stage = 0);
+///Makes texture `handle` draw from another GL texture (e.g. one the game renders into every
+///frame), returning the GL texture it used before so it can be put back. Optionally reports
+///the handle's image size.
+unsigned int /*GFXDRVAPI*/ GFXTextureUseGLName(int handle, unsigned int gl_name, int *width = nullptr,
+        int *height = nullptr);
 
 ///The GL texture behind texture `handle` (0 if there is none), for native programs that bind it themselves
 unsigned int /*GFXDRVAPI*/ GFXTextureGLName(int handle);

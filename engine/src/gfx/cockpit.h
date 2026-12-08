@@ -46,6 +46,7 @@ class NavigationSystem;
 #include "src/physics.h"
 #include "nav/navscreen.h"
 #include "nav/navigation_system.h"
+#include "gfx/cockpit_display.h"
 
 using namespace XMLSupport; // DONT PUT THIS ABOVE HEADERS
 #define NUM_CAM CP_NUMVIEWS
@@ -111,6 +112,8 @@ class GameCockpit : public Cockpit {
     float last_locktime;
     float last_mlocktime;
     std::vector<class Mesh *> mesh;
+    /// HUD elements drawn onto textures of the 3D cockpit mesh (texture="..." in the .cpt)
+    CockpitDisplays displays;
     int soundfile;
     VSSprite *Pit[4];
     VSSprite *radarSprites[2];
@@ -126,6 +129,12 @@ class GameCockpit : public Cockpit {
     ///The font that the entire cockpit will use. Currently without color
     TextPlane *text;
     Gauge *gauges[UnitImages<void>::NUMGAUGES];
+    /// label="..." of a text gauge: written in front of its value (e.g. "KPS 250")
+    std::string gauge_labels[UnitImages<void>::NUMGAUGES];
+    /// color="..." of a text gauge (alpha < 0: the cockpit's text colour)
+    GFXColor gauge_colors[UnitImages<void>::NUMGAUGES];
+    /// vdumode="..." of a gauge: VDU modes (VDU::VDU_MODE bits) it is shown in; 0 = always
+    int gauge_vdu_modes[UnitImages<void>::NUMGAUGES];
     ///holds misc panels.  Panel[0] is always crosshairs (and adjusted to be in center of view screen, not cockpit)
     std::vector<VSSprite *> Panel;
     ///flag to decide whether to draw all target boxes
@@ -199,6 +208,23 @@ class GameCockpit : public Cockpit {
     NavigationSystem ThisNav;
 
     void updateRadar(Unit *un);
+
+public:
+    /// HUD elements shown on the 3D cockpit mesh instead of the screen
+    const CockpitDisplays &Displays() const {
+        return displays;
+    }
+    /// The label written in front of text gauge `gauge`'s value ("" for none)
+    const std::string &GaugeLabel(int gauge) const {
+        return gauge_labels[gauge];
+    }
+    /// The colour of text gauge `gauge`'s text (alpha < 0 when the .cpt gave none)
+    const GFXColor &GaugeColor(int gauge) const {
+        return gauge_colors[gauge];
+    }
+    /// Whether gauge `gauge` is shown now: always, unless the .cpt gave it a vdumode, when
+    /// a VDU on the same display (or any VDU, for a gauge on the screen) must be in one
+    bool GaugeShown(int gauge) const;
 
 public:
     std::string textMessage;

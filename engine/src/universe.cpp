@@ -83,6 +83,7 @@
 #include "backends/imgui_impl_sdlrenderer3.h"
 #include "gui/config_screen.h"
 #include "gfx/xr_device.h"
+#include "gfx/cockpit_display.h"
 
 // Using
 using namespace VSFileSystem;
@@ -594,6 +595,8 @@ void Universe::StartDraw() {
     ImGui::Render();
 
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    // Displays on a 3D cockpit get their text and go to the cockpit mesh (shown next frame)
+    CockpitDisplays::FinishFrame();
     if (draw_eyes) {
         // ImGui's text (HUD readouts, VDU text) and windows (nav computer,
         // options) are screen-space too: they go on the cockpit panel

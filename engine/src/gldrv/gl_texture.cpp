@@ -994,6 +994,29 @@ void GFXTextureCoordGenMode(int stage, GFXTEXTURECOORDMODE tex, const float para
     }
 }
 
+unsigned int GFXTextureUseGLName(int handle, unsigned int gl_name, int *width, int *height) {
+    if (handle < 0 || handle >= static_cast<int>(textures.size()) || !textures[handle].alive) {
+        return 0;
+    }
+    GLTexture &texture = textures[handle];
+    if (width) {
+        *width = texture.width;
+    }
+    if (height) {
+        *height = texture.height;
+    }
+    const GLuint previous = texture.name;
+    texture.name = gl_name;
+    texture.targets = GL_TEXTURE_2D;
+    // Forget any stage that has this handle bound, so the next select binds the new texture
+    for (int &active : activetexture) {
+        if (active == handle) {
+            active = -1;
+        }
+    }
+    return previous;
+}
+
 unsigned int GFXTextureGLName(int handle) {
     if (handle < 0 || handle >= static_cast<int>(textures.size()) || !textures[handle].alive) {
         return 0;

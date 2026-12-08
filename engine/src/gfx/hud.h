@@ -46,6 +46,8 @@ struct TextLine {
     std::vector<TextSegment> segments;
 };
 
+struct ImDrawList;
+
 class TextPlane {
     std::string myText;
 
@@ -135,6 +137,19 @@ public:
     void setOffset(float x, float y) {
         m_offX = x; m_offY = y;
     }
+
+    // Where text goes while a cockpit display (a texture on a 3D cockpit) is being
+    // drawn: its own draw list, laid out in that texture's pixels. With `rows`, the
+    // text is sized so that many lines fill the text box (a VDU); otherwise one line
+    // fills the character height (a gauge's readout).
+    struct Redirect {
+        ImDrawList *draw_list = nullptr;
+        float width = 0.0f;
+        float height = 0.0f;
+        int rows = 0;
+    };
+    // Every TextPlane draws into `redirect` until it is set back to null
+    static void SetRedirect(const Redirect *redirect);
 };
 
 #endif //VEGA_STRIKE_ENGINE_GFX_HUD_H

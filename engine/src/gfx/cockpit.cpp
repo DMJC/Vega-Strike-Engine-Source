@@ -836,6 +836,8 @@ void GameCockpit::Init(const char *file, bool defaultCockpit) {
     smooth_fov = configuration().graphics.fov_flt;
     editingTextMessage = false;
     Cockpit::Init(file, defaultCockpit);
+    // Elements given a texture in the .cpt now show on the cockpit mesh
+    displays.Bind(mesh);
     if (Panel.size() > 0) {
         float x, y;
         Panel.front()->GetPosition(x, y);
@@ -844,6 +846,7 @@ void GameCockpit::Init(const char *file, bool defaultCockpit) {
 }
 
 void GameCockpit::Delete() {
+    displays.Clear();       // puts the mesh textures back before the meshes go
     Cockpit::Delete();
 
     if (text != nullptr) {
@@ -874,6 +877,9 @@ void GameCockpit::Delete() {
         if (gauges[i] != nullptr) {
             delete gauges[i];
             gauges[i] = nullptr;
+            gauge_labels[i].clear();
+            gauge_colors[i] = GFXColor(0, 0, 0, -1);
+            gauge_vdu_modes[i] = 0;
         }
     }
     if (radarSprites[0] != nullptr) {
@@ -932,6 +938,9 @@ GameCockpit::GameCockpit(const char *file, Unit *parent, const std::string &pilo
     }
     for (i = 0; i < UnitImages<void>::NUMGAUGES; i++) {
         gauges[i] = nullptr;
+        gauge_labels[i].clear();
+        gauge_colors[i] = GFXColor(0, 0, 0, -1);
+        gauge_vdu_modes[i] = 0;
     }
     radarSprites[0] = radarSprites[1] = Pit[0] = Pit[1] = Pit[2] = Pit[3] = nullptr;
 
@@ -1734,6 +1743,7 @@ void GameCockpit::Draw() {
                 || ((view == CP_VIEWTARGET || view == CP_PANINSIDE) && drawPadVDU)) {
             for (unsigned int j = 1; j < Panel.size(); j++) {
                 if (Panel[j]) {
+                    DisplayScope on_display(displays, Panel[j]);
                     Panel[j]->Draw();
                 }
             }
@@ -1756,7 +1766,7 @@ void GameCockpit::Draw() {
                                 || ((view == CP_VIEWTARGET || view == CP_PANINSIDE)
                                         && drawPadVDU)) {                                                                //{ //only draw crosshairs for front view
                             //if (!UnitUtil::isSignificant(target)&&!UnitUtil::isSun(target)||UnitUtil::isCapitalShip(target)) //{
-                            DrawTargetGauges(target, gauges);
+                            DrawTargetGauges(target, gauges, &displays);
                         }
                     }
                 }
@@ -1784,12 +1794,15 @@ void GameCockpit::Draw() {
                 //only draw crosshairs for front view
                 DrawGauges(this, un, gauges, gauge_time, cockpit_time, text, textcol);
                 Radar::Sensor sensor(un);
-                DrawRadar(sensor, cockpit_time, radar_time, radarSprites, radarDisplay.get());
+                DrawRadar(sensor, cockpit_time, radar_time, radarSprites, radarDisplay.get(), &displays);
 
                 GFXColor4f(1, 1, 1, 1);
                 for (unsigned int vd = 0; vd < vdu.size(); vd++) {
                     if (vdu[vd]) {
-                        vdu[vd]->Draw(this, un, textcol);
+                        {
+                            DisplayScope on_display(displays, vdu[vd]);
+                            vdu[vd]->Draw(this, un, textcol);
+                        }
                         GFXColor4f(1, 1, 1, 1);
                         float damage = un->ship_functions.Value(Function::cockpit);
                         if (vdu[vd]->staticable()) {
@@ -2207,6 +2220,20 @@ GameCockpit::~GameCockpit() {
         }
     }
     delete savegame;
+}
+
+bool GameCockpit::GaugeShown(int gauge) const {
+    const int modes = gauge_vdu_modes[gauge];
+    if (modes == 0 || !gauges[gauge]) {
+        return true;
+    }
+    const CockpitDisplay *gauge_display = displays.For(gauges[gauge]);
+    for (const VDU *v : vdu) {
+        if (v && (v->getMode() & modes) && displays.For(v) == gauge_display) {
+            return true;
+        }
+    }
+    return false;
 }
 
 int GameCockpit::getVDUMode(int vdunum) {

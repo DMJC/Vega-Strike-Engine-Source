@@ -35,6 +35,8 @@
 #include <vector>
 #include <memory>
 
+class CockpitDisplays;
+
 class Camera;
 class GameCockpit;
 class Gauge;
@@ -79,7 +81,7 @@ bool DrawNavSystem(NavigationSystem* nav_system, Camera* camera, float cockpit_o
 ///Draws all the tracks on the radar.
 void DrawRadar(const Radar::Sensor&, float  cockpit_time, float radar_time,
                VSSprite *radarSprites[2],
-               Radar::Display* radarDisplay);
+               Radar::Display* radarDisplay, const CockpitDisplays *displays = nullptr);
 
 void DrawTacticalTargetBox(const Radar::Sensor&);
 
@@ -94,7 +96,7 @@ void DrawTargetBox(const Radar::Sensor&, bool draw_line_to_target, bool draw_lin
 void DrawTurretTargetBoxes(const Radar::Sensor&);
 
 ///Draws target gauges
-void DrawTargetGauges( Unit *target, Gauge *gauges[] );
+void DrawTargetGauges( Unit *target, Gauge *gauges[], const CockpitDisplays *displays = nullptr );
 
 
 float computeLockingSymbol( Unit *par );

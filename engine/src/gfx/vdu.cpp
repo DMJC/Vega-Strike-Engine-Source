@@ -573,7 +573,7 @@ static float TwoOfFour(float a, float b, float c, float d) {
 }
 
 void VDU::DrawTarget(GameCockpit *cp, Unit *parent, Unit *target) {
-    float x, y, w, h;
+    float x = 0, y = 0, w = 0, h = 0;
 
     GFXEnable(TEXTURE0);
     const bool invert_target_sprite = configuration().graphics.hud.invert_target_sprite;
@@ -586,8 +586,8 @@ void VDU::DrawTarget(GameCockpit *cp, Unit *parent, Unit *target) {
         armor_up = armor_down = armor_left = armor_right = target->hull.Percent();
     }
 
-    VSSprite* vs_sprite;
-    VSSprite* hud_image = target->getHudImage();
+    VSSprite* vs_sprite = nullptr;
+    VSSprite* hud_image = text_only ? nullptr : target->getHudImage();
     Vega_UnitType unit_type = target->getUnitType();
     if (hud_image) {
         vs_sprite = hud_image;
@@ -605,6 +605,7 @@ void VDU::DrawTarget(GameCockpit *cp, Unit *parent, Unit *target) {
     } else {
         vs_sprite = getPlanetImage();
     }
+    if (!text_only)     // a text-only VDU shows no picture of the target
     DrawHUDSprite(this,
                   vs_sprite,
                   .6,
@@ -685,7 +686,7 @@ void VDU::DrawTarget(GameCockpit *cp, Unit *parent, Unit *target) {
         static float oshieldcolor[4] = {.4, .4, 1, 1};
         //code replaced by target shields defined in cockpit.cpt files, preserve for mods
         const bool builtin_shields = configuration().graphics.vdu_builtin_shields;
-        if (builtin_shields) {
+        if (builtin_shields && !text_only) {
             DrawShield(target->shield.Percent(Shield::front),
             target->shield.Percent(Shield::right),
             target->shield.Percent(Shield::left),
@@ -979,62 +980,37 @@ void VDU::DrawManifest(Unit *parent, Unit *target) {
     lines.push_back("Total: " + std::to_string(total_mass) + "t " + std::to_string(total_volume) + 
                     "m³ " + std::to_string(total_value) + "Cr");
     
-    // Location
-    float rel_x,rel_y, x, y;
-    tp->GetPos(rel_y,rel_x);    // Notice the inconsistent y,x
-    std::pair<int,int> pair = CalculateAbsoluteXY(rel_x,rel_y);
-    ImVec2 position(pair.first, pair.second);
-    x = pair.first;
-    y = pair.second;
-
-    // Dimensions
-    float rel_w, rel_h;
-    float h, w;
-    tp->GetSize(rel_w, rel_h);
-    std::pair<int,int> dim_pair = CalculateAbsoluteXY(rel_w, rel_h);
-    w = dim_pair.first - x;
-    h = dim_pair.second - y;
-    ImVec2 size(w,h);
-
-    ImGui::SetCursorPos(position);
-    ImGui::BeginChild("manifest_vdu", size, false, 
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-
-    // Manifest Title
-    const std::string manifest_heading = boost::algorithm::replace_all_copy(
+    // One block of text through the VDU's text plane, as the other modes draw, so it
+    // goes wherever the VDU is (the screen, or its texture on a 3D cockpit)
+    std::string heading = boost::algorithm::replace_all_copy(
                 configuration().graphics.hud.manifest_heading, "\\n", "\n");
-    ImGui::Text("%s", manifest_heading.c_str());
+    while (!heading.empty() && heading.back() == '\n') {
+        heading.pop_back();
+    }
+    std::string display = heading + "\n";
 
-    // Underline
-    // TODO: move this somewhere else
-    ImVec2 min = ImGui::GetItemRectMin();
-    ImVec2 max = ImGui::GetItemRectMax();
-
-    auto* draw_list = ImGui::GetWindowDrawList();
-    draw_list->AddLine(
-        ImVec2(min.x, max.y),
-        ImVec2(max.x, max.y),
-        IM_COL32(255, 255, 255, 255), // color
-        1.0f                          // thickness
-    );
-    
-    // Subtitles
+    // Subtitle
     const bool simple_manifest = configuration().graphics.hud.simple_manifest;
     if (target != parent && simple_manifest == false) {
-        ImGui::Text("Target: %s", reformatName(target->name).c_str());
+        display += "Target: " + reformatName(target->name) + "\n";
     } else {
-        ImGui::Text("Credits: %s", std::to_string(ComponentsManager::credits).c_str());
+        display += "Credits: " + std::to_string(ComponentsManager::credits) + "\n";
     }
 
-    int i=std::max(0,scrolloffset);
-    int lines_size = static_cast<int>(lines.size());
-
-    // Now the rest of the lines
-    for(;i<lines_size;i++) {
-        ImGui::Text("%s", lines[i].c_str());
+    // Then the lines, from the scroll position down
+    for (int i = std::max(0, scrolloffset); i < static_cast<int>(lines.size()); i++) {
+        display += lines[i] + "\n";
     }
 
-    ImGui::EndChild();
+    const float background_alpha = configuration().graphics.hud.text_background_alpha_flt;
+    GFXColor tpbg(tp->background_color);
+    bool automatte = (0 == tpbg.a);
+    if (automatte) {
+        GFXColor temp_background_color(0, 0, 0, background_alpha);
+        tp->background_color = static_cast<ImU32>(temp_background_color);
+    }
+    tp->Draw(display, 0, true, false, automatte);
+    tp->background_color = static_cast<ImU32>(tpbg);
 }
 
 static void DrawGun(Vector pos, float w, float h, MOUNT_SIZE sz) {

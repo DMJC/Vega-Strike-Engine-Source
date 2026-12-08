@@ -47,6 +47,8 @@ class VDU : public VSSprite {
 private:
     class Animation *comm_ani;
     UnitContainer communicating;
+    /// TextOnly="1" in the .cpt: the target mode shows its text, without the target's picture
+    bool text_only = false;
     class Animation *webcam;
     VIEWSTYLE viewStyle;
     float *StartArmor;
@@ -96,6 +98,10 @@ public:
     }
 
     bool staticable() const;
+
+    void SetTextOnly(bool value) {
+        text_only = value;
+    }
 
     unsigned int getMode() const {
         return thismode.back();

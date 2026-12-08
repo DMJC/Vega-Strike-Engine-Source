@@ -27,6 +27,9 @@
 
 
 #include "gfx/cockpit.h"
+#include <cstdio>
+#include <boost/format.hpp>
+#include "src/vs_logging.h"
 #include "root_generic/xml_support.h"
 #include "gfx/gauge.h"
 #include <float.h>
@@ -77,6 +80,13 @@ enum Names {
     LEFT,
     RIGHT,
     NETWORK,
+    DISPLAYTEXTURE,
+    DISPLAYBACKDROP,
+    DISPLAYTRANSPARENT,
+    GAUGELABEL,
+    GAUGECOLOR,
+    VDUTEXTONLY,
+    GAUGEVDUMODE,
 //use the UnitImages<void> enum for the gauge values instead!
 /*    KARMORF,
  *     KARMORB,
@@ -198,12 +208,20 @@ const EnumMap::Pair attribute_names[] = {
         EnumMap::Pair("ViewOffset", VIEWOFFSET),
         EnumMap::Pair("CockpitOffset", COCKPITOFFSET),
         EnumMap::Pair("network", NETWORK),
+        EnumMap::Pair("texture", DISPLAYTEXTURE),
+        EnumMap::Pair("backdrop", DISPLAYBACKDROP),
+        EnumMap::Pair("transparent", DISPLAYTRANSPARENT),
+        EnumMap::Pair("label", GAUGELABEL),
+        EnumMap::Pair("color", GAUGECOLOR),
+        EnumMap::Pair("colour", GAUGECOLOR),
         EnumMap::Pair("GaugeUp", G_UP),
         EnumMap::Pair("GaugeDown", G_DOWN),
         EnumMap::Pair("GaugeLeft", G_LEFT),
         EnumMap::Pair("GaugeRight", G_RIGHT),
         EnumMap::Pair("GaugeTime", G_TIME),
         EnumMap::Pair("TextRows", ROWS),
+        EnumMap::Pair("TextOnly", VDUTEXTONLY),
+        EnumMap::Pair("vdumode", GAUGEVDUMODE),
         EnumMap::Pair("TextCols", COLS),
         EnumMap::Pair("r", RED),
         EnumMap::Pair("g", GREEN),
@@ -295,6 +313,29 @@ string getRes(string inp) {
     }
 }
 
+/// A text colour from the .cpt: "#RRGGBB", "#RRGGBBAA", or "r g b [a]" from 0 to 1.
+/// Anything else gives alpha -1 (the cockpit's own text colour).
+static GFXColor ParseTextColor(const std::string &value) {
+    std::string s = value;
+    s.erase(0, s.find_first_not_of(" \t"));
+    if (!s.empty() && s[0] == '#' && (s.size() == 7 || s.size() == 9)
+            && s.find_first_not_of("0123456789abcdefABCDEF", 1) == std::string::npos) {
+        const unsigned long v = std::stoul(s.substr(1), nullptr, 16);
+        if (s.size() == 7) {
+            return GFXColor(((v >> 16) & 0xff) / 255.0f, ((v >> 8) & 0xff) / 255.0f, (v & 0xff) / 255.0f, 1.0f);
+        }
+        return GFXColor(((v >> 24) & 0xff) / 255.0f, ((v >> 16) & 0xff) / 255.0f, ((v >> 8) & 0xff) / 255.0f,
+                (v & 0xff) / 255.0f);
+    }
+    float c[4] = {0, 0, 0, 1};
+    const int n = sscanf(s.c_str(), "%f %f %f %f", &c[0], &c[1], &c[2], &c[3]);
+    if (n >= 3) {
+        return GFXColor(c[0], c[1], c[2], c[3]);
+    }
+    VS_LOG(warning, (boost::format("Cockpit: color=\"%1%\" isn't #RRGGBB or \"r g b\"") % value));
+    return GFXColor(0, 0, 0, -1);
+}
+
 void GameCockpit::beginElement(const string &name, const AttributeList &attributes) {
     const bool cockpit_smooth = configuration().graphics.cockpit_smooth_texture;
     const bool panel_smooth = configuration().graphics.panel_smooth_texture;
@@ -305,6 +346,9 @@ void GameCockpit::beginElement(const string &name, const AttributeList &attribut
     VDU **newvdu = NULL;
     VSSprite *adjsprite = NULL;
     std::string gaugename("shieldstat.spr");
+    std::string display_texture;    // texture="..." : drawn on that texture of the cockpit mesh
+    bool display_backdrop = false;  // backdrop="1" : the texture's own image goes under the element
+    bool display_transparent = false;   // transparent="1" : the display is clear where nothing is drawn
     std::string myfont("9x12.font");
     Names elem = (Names) element_map.lookup(name);
     Names attr;
@@ -495,9 +539,28 @@ void GameCockpit::beginElement(const string &name, const AttributeList &attribut
                     case G_TIME:
                         tmpdir = Gauge::GAUGE_TIME;
                         break;
+                    case DISPLAYTEXTURE:
+                        display_texture = (*iter).value;
+                        break;
+                    case DISPLAYBACKDROP:
+                        display_backdrop = XMLSupport::parse_bool((*iter).value);
+                        break;
+                    case DISPLAYTRANSPARENT:
+                        display_transparent = XMLSupport::parse_bool((*iter).value);
+                        break;
+                    case GAUGELABEL:
+                        gauge_labels[elem] = (*iter).value;
+                        break;
+                    case GAUGEVDUMODE:
+                        gauge_vdu_modes[elem] = parse_vdu_type((*iter).value.c_str());
+                        break;
+                    case GAUGECOLOR:
+                        gauge_colors[elem] = ParseTextColor((*iter).value);
+                        break;
                 }
             }
             gauges[elem] = new Gauge(gaugename.c_str(), tmpdir);
+            displays.Attach(gauges[elem], display_texture, 0, display_backdrop, display_transparent);
             if (xsize != -1) {
                 gauges[elem]->SetSize(xsize, ysize);
             }
@@ -631,8 +694,29 @@ void GameCockpit::beginElement(const string &name, const AttributeList &attribut
                     case COLS:
                         cols = XMLSupport::parse_int((*iter).value);
                         break;
+                    case DISPLAYTEXTURE:
+                        display_texture = (*iter).value;
+                        break;
+                    case DISPLAYBACKDROP:
+                        display_backdrop = XMLSupport::parse_bool((*iter).value);
+                        break;
+                    case DISPLAYTRANSPARENT:
+                        display_transparent = XMLSupport::parse_bool((*iter).value);
                         break;
                 }
+            }
+            if (newvdu && *newvdu) {
+                for (iter = attributes.begin(); iter != attributes.end(); iter++) {
+                    if (attribute_map.lookup((*iter).name) == VDUTEXTONLY) {
+                        (*newvdu)->SetTextOnly(XMLSupport::parse_bool((*iter).value));
+                    }
+                }
+            }
+            if (adjsprite && elem != CROSSHAIRS) {
+                // The targeting reticle always stays on the screen. A VDU's text is
+                // sized to its TextRows (the VDU recomputes its own row count as it draws)
+                displays.Attach(adjsprite, display_texture, newvdu ? rows : 0, display_backdrop,
+                        display_transparent);
             }
             if (adjsprite) {
                 if (xsize != -1) {

@@ -38,6 +38,8 @@
 #include "gldrv/mouse_cursor.h"
 
 #include "imgui.h"
+#include <boost/format.hpp>  // DEBUG(speed text)
+#include "src/vs_logging.h"  // DEBUG(speed text)
 #include "gui/guidefs.h"
 
 
@@ -251,6 +253,14 @@ float TextPlane::GetTextWidth(const std::string &text) {
     return res_w > 0.0f ? widest * 2.0f / res_w : 0.0f;
 }
 
+namespace {
+const TextPlane::Redirect *g_text_redirect = nullptr;
+}
+
+void TextPlane::SetRedirect(const Redirect *redirect) {
+    g_text_redirect = redirect;
+}
+
 int TextPlane::Draw(const string &newText, int offset, bool start_lower, bool force_highquality, bool automatte) {
     // Anchor: when a per-text resolution is set, map normalized coords against it and
     // shift by the letterbox offset; otherwise use the legacy native-pixel mapping.
@@ -263,17 +273,54 @@ int TextPlane::Draw(const string &newText, int offset, bool start_lower, bool fo
         anchor_x = static_cast<float>(native.first);
         anchor_y = static_cast<float>(native.second);
     }
+    // On a cockpit display (see SetRedirect) the text goes into the display's own
+    // draw list, placed in its pixels and sized to fit it
+    const Redirect *redirect = g_text_redirect;
+    float font_px = 0.0f;
+    if (redirect) {
+        anchor_x = (myDims.k + 1.0f) * 0.5f * redirect->width;
+        anchor_y = (1.0f - myFontMetrics.k) * 0.5f * redirect->height;
+        if (redirect->rows > 0) {
+            font_px = std::fabs(myFontMetrics.k - myDims.j) * 0.5f * redirect->height / redirect->rows;
+        } else {
+            font_px = std::fabs(myFontMetrics.j) * 0.5f * redirect->height;
+        }
+        font_px = std::max(6.0f, font_px);
+        static int debug_draws = 0;     // DEBUG(speed text): remove once the Excalibur speed screens work
+        if (redirect->rows == 0 && (debug_draws++ % 1200) == 0) {
+            VS_LOG(warning, (boost::format("DEBUG redirected text '%1%': display %2%x%3%, anchor %4%,%5%, font %6%px (ImGui font %7%), color %8$08x")
+                    % newText % redirect->width % redirect->height % anchor_x % anchor_y % font_px % ImGui::GetFontSize() % color));
+        }
+    }
+    const float scale = (redirect && ImGui::GetFontSize() > 0.0f) ? font_px / ImGui::GetFontSize() : 1.0f;
+    auto measure = [scale](const char *s) {
+        const ImVec2 size = ImGui::CalcTextSize(s);
+        return ImVec2(size.x * scale, size.y * scale);
+    };
     ImVec2 position(anchor_x, anchor_y);
 
     std::vector<TextLine> lines = ParseText(newText, color);
+    {   // DEBUG(nav colours): remove once the Nav VDU shows red/yellow
+        static int nav_debug_draws = 0;
+        if (newText.find("Destination") != std::string::npos && (nav_debug_draws++ % 600) == 0) {
+            std::string dump;
+            for (const TextLine &l : lines) {
+                for (const TextSegment &s : l.segments) {
+                    dump += (boost::format("[%08x '%s'] ") % s.color % s.text).str();
+                }
+            }
+            VS_LOG(warning, (boost::format("DEBUG nav text: redirect=%1% default=%2$08x segments: %3%")
+                    % (redirect != nullptr) % color % dump));
+        }
+    }
     ImVec2 text_size;
-    ImDrawList* draw_list = ImGui::GetBackgroundDrawList();
-    const ImVec2 pad(4.0f, 2.0f); // TODO: make this variable
+    ImDrawList* draw_list = redirect ? redirect->draw_list : ImGui::GetBackgroundDrawList();
+    const ImVec2 pad(4.0f * scale, 2.0f * scale); // TODO: make this variable
     
     // Move one line up if not start_lower 
     if(!start_lower) {
         // Calculate dummy line, otherwise, text might move several lines down
-        text_size = ImGui::CalcTextSize("hello world");
+        text_size = measure("hello world");
         position.y -= text_size.y;
     }
 
@@ -284,7 +331,7 @@ int TextPlane::Draw(const string &newText, int offset, bool start_lower, bool fo
 
     for (TextLine& line : lines) {
         for(TextSegment& segment : line.segments) {
-            text_size = ImGui::CalcTextSize(segment.text.c_str());
+            text_size = measure(segment.text.c_str());
 
             // Background rectangle
             if(!isTransparent(background_color) && !automatte) {
@@ -304,13 +351,14 @@ int TextPlane::Draw(const string &newText, int offset, bool start_lower, bool fo
             }
 
             // FIXME last param should be proper cliprect
-            draw_list->AddText(nullptr, 0.0f, position, segment.color, segment.text.c_str(), nullptr, 0.0f, nullptr);
+            draw_list->AddText(redirect ? ImGui::GetFont() : nullptr, redirect ? font_px : 0.0f, position,
+                    segment.color, segment.text.c_str(), nullptr, 0.0f, nullptr);
              
             position.x += text_size.x;
         }
 
         if(line.segments.empty()) {
-           text_size = ImGui::CalcTextSize("hello world"); 
+           text_size = measure("hello world"); 
         }
 
         position.y += text_size.y;
