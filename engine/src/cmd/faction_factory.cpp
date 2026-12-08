@@ -29,6 +29,7 @@
 #include "faction_factory.h"
 #include "root_generic/faction_generic.h"
 #include "gfx/animation.h"
+#include <map>
 #include "vs_logging.h"
 #include "src/vega_cast_utils.h"
 
@@ -119,6 +120,34 @@ void FactionFactory::parse(ptree tree) {
                 string name = inner.get("<xmlattr>.name", "Unknown");
                 int relation = inner.get("<xmlattr>.relation", 0);
                 faction->ship_relation_modifier[name] = relation;
+            } else if (type == "CommAnimation") {
+                // Factions share faces: each is loaded once
+                static std::map<string, Animation *> faces;
+                Faction::comm_face_t face;
+                for (const auto &mood : inner) {
+                    const string file = mood.second.get("<xmlattr>.name", "");
+                    if (mood.first != "MoodAnimation" || file.empty()) {
+                        continue;
+                    }
+                    Animation *&animation = faces[file];
+                    if (animation == nullptr) {
+                        animation = FactionUtil::createAnimation(file.c_str());
+                    }
+                    face.animations.push_back(animation);
+                }
+                const auto choice = [&inner](const char *name) {
+                    const string value = alg::to_lower_copy(inner.get(string("<xmlattr>.") + name, string()));
+                    return value.empty() ? Faction::comm_face_t::CEITHER
+                            : value == "true" || value == "1" || value == "yes" ? Faction::comm_face_t::CYES
+                            : Faction::comm_face_t::CNO;
+                };
+                face.dockable = choice("dockable_only");
+                face.base = choice("base_only");
+                if (!face.animations.empty()) {
+                    faction->comm_faces.push_back(face);
+                    faction->comm_face_sex.push_back(
+                            static_cast<unsigned char>(inner.get("<xmlattr>.sex", 0)));
+                }
             }
         }
 
