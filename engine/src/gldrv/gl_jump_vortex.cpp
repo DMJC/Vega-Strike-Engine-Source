@@ -337,12 +337,16 @@ void main() {
 )GLSL";
 
 const char *const kTunnelVertexBody = R"GLSL(
-out vec2 v_pos;
+uniform mat4 u_projection;      // the eye's projection and view rotation, as the vortices use
 
-// One triangle that covers the screen
+out vec3 v_ray;
+
+// One triangle that covers the screen. Each corner's view direction is the
+// unprojected point on the near plane: linear across the screen, so it can be
+// interpolated, and the fragment shader divides it out per pixel.
 void main() {
     vec2 corner = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0;
-    v_pos = corner;
+    v_ray = (inverse(u_projection) * vec4(corner, -1.0, 1.0)).xyz;
     gl_Position = vec4(corner, 0.0, 1.0);
 }
 )GLSL";
@@ -351,7 +355,11 @@ const char *const kTunnelFragmentBody = R"GLSL(
 // Baked from tools/jump_vortex_viewer: its tunnel.frag with the settings in its
 // vortex_params.txt made constants. Change the look in the viewer, then bake again.
 
-in vec2 v_pos;                  // -1..1 across the screen
+in vec3 v_ray;                  // view direction, unnormalised, camera-relative world space
+uniform vec3 u_right;           // the ship camera's axes
+uniform vec3 u_up;
+uniform vec3 u_forward;
+uniform float u_tan_half;       // tan of half the monitor's vertical field of view
 
 uniform vec2 u_resolution;      // pixels
 uniform sampler2D u_noise;      // tileable greyscale fBm
@@ -481,7 +489,9 @@ float speed_lines(float rho, float turns01) {
 
 void main() {
     float aspect = u_resolution.x / max(u_resolution.y, 1.0);
-    vec2 p = v_pos * vec2(aspect, 1.0);
+    // Where this pixel looks, in screen half-heights on the monitor (as v_pos * (aspect, 1) there)
+    vec3 local = vec3(dot(v_ray, u_right), dot(v_ray, u_up), dot(v_ray, u_forward));
+    vec2 p = local.xy / (max(local.z, 1e-4 * length(local)) * u_tan_half);
     float rho = length(p);
     float turns = atan(p.y, p.x) / TAU;
     float turns01 = fract(turns);
@@ -544,6 +554,11 @@ struct TunnelProgram {
     GLint exit = -1;
     GLint dest = -1;
     GLint streaks = -1;
+    GLint projection = -1;
+    GLint right = -1;
+    GLint up = -1;
+    GLint forward = -1;
+    GLint tan_half = -1;
 };
 
 TunnelProgram g_tunnel;
@@ -703,6 +718,11 @@ bool EnsureTunnelProgram() {
     g_tunnel.exit = (*glGetUniformLocation_p)(p, "u_exit");
     g_tunnel.dest = (*glGetUniformLocation_p)(p, "u_dest");
     g_tunnel.streaks = (*glGetUniformLocation_p)(p, "u_streaks");
+    g_tunnel.projection = (*glGetUniformLocation_p)(p, "u_projection");
+    g_tunnel.right = (*glGetUniformLocation_p)(p, "u_right");
+    g_tunnel.up = (*glGetUniformLocation_p)(p, "u_up");
+    g_tunnel.forward = (*glGetUniformLocation_p)(p, "u_forward");
+    g_tunnel.tan_half = (*glGetUniformLocation_p)(p, "u_tan_half");
     (*glGenVertexArrays_p)(1, &g_tunnel.vao);
     vsgl::BindStreamVertexArray();
     return true;
@@ -888,6 +908,11 @@ void GFXDrawJumpTunnel(const GFXJumpTunnel &tunnel) {
     (*glUniform1f_p)(g_tunnel.exit, std::min(std::max(tunnel.exit, 0.0f), 1.0f));
     (*glUniform1f_p)(g_tunnel.dest, 0.0f);   // the game's own sky is the destination
     (*glUniform1f_p)(g_tunnel.streaks, std::min(std::max(tunnel.streaks, 0.0f), 1.0f));
+    (*glUniformMatrix4fv_p)(g_tunnel.projection, 1, GL_FALSE, vsglState().Projection().m);
+    (*glUniform3f_p)(g_tunnel.right, tunnel.right.i, tunnel.right.j, tunnel.right.k);
+    (*glUniform3f_p)(g_tunnel.up, tunnel.up.i, tunnel.up.j, tunnel.up.k);
+    (*glUniform3f_p)(g_tunnel.forward, tunnel.forward.i, tunnel.forward.j, tunnel.forward.k);
+    (*glUniform1f_p)(g_tunnel.tan_half, std::max(tunnel.tan_half, 0.01f));
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
     vsgl::BindStreamVertexArray();

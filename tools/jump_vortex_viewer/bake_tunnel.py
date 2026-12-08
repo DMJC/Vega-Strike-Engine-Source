@@ -41,6 +41,23 @@ for n in consts:
     src = re.sub(r'\bu_' + n + r'\b', 'k_' + n, src)
 src = src.replace('#version 330 core\n', '')
 src = re.sub(r'\A(//.*\n)+', '// Baked from tools/jump_vortex_viewer: its tunnel.frag with the settings in its\n// vortex_params.txt made constants. Change the look in the viewer, then bake again.\n', src)
+# In the game the tunnel is fixed to the ship's heading, not to the screen: each pixel's
+# place in it comes from its view direction, so in VR both eyes see the same tunnel,
+# far away, and it stays put when the pilot turns their head
+src = src.replace('in vec2 v_pos;                  // -1..1 across the screen\n',
+    'in vec3 v_ray;                  // view direction, unnormalised, camera-relative world space\n'
+    'uniform vec3 u_right;           // the ship camera\'s axes\n'
+    'uniform vec3 u_up;\n'
+    'uniform vec3 u_forward;\n'
+    'uniform float u_tan_half;       // tan of half the monitor\'s vertical field of view\n', 1)
+assert 'v_ray' in src
+before = src
+src = src.replace('    vec2 p = v_pos * vec2(aspect, 1.0);\n',
+    '    // Where this pixel looks, in screen half-heights on the monitor (as v_pos * (aspect, 1) there)\n'
+    '    vec3 local = vec3(dot(v_ray, u_right), dot(v_ray, u_up), dot(v_ray, u_forward));\n'
+    '    vec2 p = local.xy / (max(local.z, 1e-4 * length(local)) * u_tan_half);\n', 1)
+assert src != before
+runtime |= {'right', 'up', 'forward', 'tan_half'}
 left = set(re.findall(r'\bu_(\w+)', src)) - runtime
 assert not left, left
 open(sys.argv[2], 'w').write(src)

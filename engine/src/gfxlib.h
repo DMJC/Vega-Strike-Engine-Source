@@ -575,9 +575,15 @@ struct GFXJumpTunnel {
     float exit = 0;             ///how far the exit has opened, 0..1
     float streaks = 0;          ///speed lines, 0..1
     float seed = 0;             ///0..1, so each jump differs
+    /// The ship camera's axes: the tunnel runs along forward, whichever way the
+    /// view (or, in VR, the pilot's head) is turned
+    Vector right{1, 0, 0};
+    Vector up{0, 1, 0};
+    Vector forward{0, 0, 1};
+    float tan_half = 1;         ///tan of half the camera's vertical field of view: one screen half-height
 };
 
-///Draws the jump tunnel over the whole of the current viewport
+///Draws the jump tunnel over the whole of the current viewport, with the current projection
 void GFXDrawJumpTunnel(const GFXJumpTunnel &tunnel);
 
 int GFXCreateProgram(const char *vertex, const char *fragment, const char *extra_defines);

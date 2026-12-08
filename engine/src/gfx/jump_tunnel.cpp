@@ -27,7 +27,11 @@
 #include "gfx/jump_tunnel.h"
 
 #include <algorithm>
+#include <cmath>
 #include <random>
+
+#include "gfx/camera.h"
+#include "src/universe.h"
 
 #include "root_generic/lin_time.h"
 #include "src/gfxlib.h"
@@ -81,6 +85,18 @@ void JumpTunnel::Draw() {
     }
     GFXJumpTunnel tunnel;
     tunnel.seed = g_seed;
+    // Fixed to the ship camera's heading, sized as on the monitor: in VR both eyes
+    // see it in the same place, and it holds still when the pilot looks around
+    Camera *camera = _Universe->AccessCamera();
+    if (camera) {
+        Vector p, q, r;
+        camera->GetOrientation(p, q, r);
+        tunnel.forward = r;
+        tunnel.up = q;
+        tunnel.right = q.Cross(-r);     // as the view matrix makes it (see GFXLookAt)
+        Normalize(tunnel.right);
+        tunnel.tan_half = std::tan(camera->GetZoom() * camera->GetFov() * 3.14159265f / 360.0f);
+    }
     tunnel.time = static_cast<float>(std::max(now - g_white_from, 0.0));
     tunnel.white = Smooth((now - g_white_from) / kWhiteIn);
     if (g_arrived >= 0) {
