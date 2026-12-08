@@ -587,14 +587,14 @@ void ObjToXMESH(FILE *obj, FILE *mtl, vector<XML> &xmllist, bool forcenormals) {
             continue;
         }
         if (1 == sscanf(buf, "usemtl %s\n", str)) {
+            if (changemat) {
+                //the faces so far belong to the material they were read under
+                facelistlist[curmat].insert(facelistlist[curmat].end(), facelist.begin(), facelist.end());
+                facelist.clear();
+            }
             curmat = str;
             if (mtls.find(curmat) == mtls.end()) {
                 printf("WARNING: referenced material not found: %s\n", curmat.c_str());
-            }
-            if (changemat) {
-                //append to facelistlist
-                facelistlist[curmat].insert(facelistlist[curmat].end(), facelist.begin(), facelist.end());
-                facelist.clear();
             }
             changemat = true;
             continue;
