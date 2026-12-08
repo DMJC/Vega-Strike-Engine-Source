@@ -1,0 +1,136 @@
+cone_depth 0.8
+style 0
+s_twist 1.894
+s_spin 0.8
+s_scale 1.5
+s_power 1.8
+s_outer 0.65
+s_inner_lo 0.05
+s_inner_hi 0.25
+s_gain 1
+s_color 0.32 0.025 1
+twist 0.627
+twist_curve 0.5
+spin 0.202
+inflow 0.12
+spaghetti 0
+spaghetti_curve 1
+turb_scale 1.158
+turb_speed 1
+turb_angle 0.09
+turb_radius 0.28
+arm_count 4
+arm_shape 0.8
+arm_mix 0.32
+ribbon_freq 2
+ribbon_radial 0.461
+ribbon_lo 0.15
+ribbon_hi 0.75
+wisp_freq 10
+wisp_radial 0.319
+wisp_speed 1.6
+wisp_lo 0.35
+wisp_hi 0.85
+fil_freq 9
+fil_radial 1.503
+fil_power 5
+fil_gain 2.5
+w_ribbons 1.153
+w_wisps 0.504
+w_fil 1.559
+gain 1.088
+inner_boost 2.088
+outer_dim 0.55
+edge_start 0.5
+haze 0.5
+outer_wisps 0.65
+glow 0.28
+glow_size 0.12
+core_size 0.125
+core_gain 0.9
+core_spin -0.18
+core_flow 0.22
+mottle 0.7
+particle_count 56
+particle_speed 1
+particle_turns 2
+particle_size 0.002
+particle_gain 0.424
+c0 0.0941176 0 0.301961
+c1 0.223529 0 0.658824
+c2 0.333333 0 1
+c3 0.47451 0.25098 1
+c4 0.478533 0.361351 0.715686
+glow_color 0.333333 0 1
+core_color 0.901961 0.701961 1
+cloud_lead 0.3
+cloud_size 0.165
+ec_subdiv 128
+ec_mode 0
+ec_duration 2
+ec_fade_in 2
+ec_max_opacity 1
+ec_travel 1.4
+ec_wavelength 0.14
+ec_packet 0.16
+ec_radial_amp 0.018
+ec_z_amp 0
+ec_attack_end 0.15
+ec_decay_start 0.55
+ec_decay_end 1
+ec_damping 0
+ec_edge_start 0.8
+ec_edge_end 1
+pink_gain 0.24
+pink_delay 1.018
+pink_fade_in 0.15
+pink_spin 0.3
+pink_reverse 1
+pink_turnaround 0.504
+pink_start 0.3
+pink_peak 0.594
+pink_expand 1.521
+pink_contract 1.502
+pink_end 0
+tj_open 0.75
+tj_offset 0.25
+tj_rush_start 1
+tj_rush_time 0.55
+tj_rush_scale 14
+tj_white_start 1.25
+tj_white_in 0.25
+tj_white_hold 0.55
+tj_white_out 0.5
+tj_exit_start 3.9
+tj_exit_time 0.75
+tj_streak_fade 0.7
+tj_end_hold 1.2
+tn_speed 2.5
+tn_depth 1
+tn_spin -0.5
+tn_around 3
+tn_contrast 1
+tn_bands 0.25
+tn_bright 1
+tn_dark 0.415686 0.168627 0.878431
+tn_mid 0.780392 0.490196 0.921569
+tn_light 0.956863 0.901961 1
+tn_tint 0.498039 0.878431 0.941176
+tn_tint_amount 0.12
+tn_hole 0.33
+tn_hole_rag 0.35
+tn_hole_spikes 0.35
+tn_hole_glow 0.6
+tn_ring 0.5
+tn_ring_radius 0.14
+st_count 150
+st_density 0.25
+st_speed 0.9
+st_length 0.45
+st_width 4
+st_inner 0.12
+st_gain 1.2
+ex_stars 1
+ex_wall_tint 0.541176 0.415686 0.376471
+fade_in 0.35
+fade_out 2
