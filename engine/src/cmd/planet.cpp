@@ -51,6 +51,7 @@
 #include "cmd/images.h"
 #include "gfx/halo.h"
 #include "gfx/planet_halo.h"
+#include "gfx/planet_clouds.h"
 #include "gfx/animation.h"
 #include "cmd/script/flightgroup.h"
 #include "gfx/ring.h"
@@ -471,6 +472,11 @@ void Planet::InitPlanet(QVector x,
     setFullname(tempname);
     // Halo, by planet name or type: the texture's name ("jump" for jump points), "star" for suns
     halo_style = PlanetHalos::StyleFor(fullname, lights_num ? std::string("star") : ::getCargoUnitName(filename.c_str()));
+    // Clouds, likewise; never on suns
+    if (!lights_num) {
+        cloud_style = PlanetClouds::StyleFor(fullname, ::getCargoUnitName(filename.c_str()));
+        cloud_seed = PlanetClouds::SeedFor(fullname);
+    }
 
     int tmpfac = faction;
     if (UniverseUtil::LookupUnitStat(tempname, FactionUtil::GetFactionName(faction), "Cargo_Import").empty()) {
@@ -715,6 +721,10 @@ void Planet::Draw(const Transformation &quat, const Matrix &m) {
     //if(!inside) {
     Unit::Draw(quat, m);
     //}
+    if (cloud_style) {
+        PlanetClouds::Queue(cumulative_transformation.position, rSize(), cumulative_transformation_matrix,
+                cloud_style, cloud_seed);
+    }
     if (halo_style) {
         PlanetHalos::Queue(cumulative_transformation.position, rSize(), halo_style,
                 has_star_color ? &star_color : nullptr);

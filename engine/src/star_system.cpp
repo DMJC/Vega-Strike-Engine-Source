@@ -71,6 +71,7 @@
 #include "gfx/warptrail.h"
 #include "gfx/halo.h"
 #include "gfx/planet_halo.h"
+#include "gfx/planet_clouds.h"
 #include "gfx/background.h"
 #include "gfx/animation.h"
 #include "gfx/aux_texture.h"
@@ -417,6 +418,7 @@ void StarSystem::Draw(bool DrawCockpit) {
 #endif
     GFXDisable(LIGHTING);
     PlanetHalos::BeginFrame();
+    PlanetClouds::BeginFrame();
     background->Draw();
 #if defined(LOG_TIME_TAKEN_DETAILS)
     const double after_background_draw = realTime();
@@ -491,7 +493,8 @@ void StarSystem::Draw(bool DrawCockpit) {
     Planet::ProcessTerrains();
     Terrain::RenderAll();
     Mesh::ProcessUndrawnMeshes(true);
-    // Halos of the near planets, against the near pass's depth
+    // Clouds and then halos of the near planets, against the near pass's depth
+    PlanetClouds::DrawNear();
     PlanetHalos::DrawNear();
 #if defined(LOG_TIME_TAKEN_DETAILS)
     process_mesh = realTime() - process_mesh;

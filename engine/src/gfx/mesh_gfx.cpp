@@ -31,6 +31,7 @@
 //====================================
 
 #include "gfx/planet_halo.h"
+#include "gfx/planet_clouds.h"
 #include <algorithm>
 #include "gfx_generic/mesh.h"
 #include "gfx/aux_texture.h"
@@ -627,7 +628,8 @@ void Mesh::ProcessZFarMeshes(bool nocamerasetup) {
             m->draw_queue[a].clear();
         }
         undrawn_meshes[a].clear();
-        // Halos of the far planets, against the far pass's depth
+        // Clouds and then halos of the far planets, against the far pass's depth
+        PlanetClouds::DrawFar();
         PlanetHalos::DrawFar();
     }
 

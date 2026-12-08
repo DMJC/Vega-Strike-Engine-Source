@@ -49,6 +49,9 @@ class PlanetaryTransform;
 namespace PlanetHalos {
 struct Style;
 }
+namespace PlanetClouds {
+struct Style;
+}
 class Texture;
 
 class Planet : public Unit {
@@ -62,6 +65,10 @@ protected:
     ///A star's own colour (as its glow uses), which its halo takes on
     bool has_star_color = false;
     GFXColor star_color{1, 1, 1, 1};
+    ///Cloud layer style from planet_clouds.json; nullptr for none
+    const PlanetClouds::Style *cloud_style = nullptr;
+    ///Makes this planet's clouds its own
+    unsigned cloud_seed = 0;
 
     ContinuousTerrain *terrain = nullptr;
     PlanetaryTransform *terraintrans = nullptr;

@@ -544,6 +544,32 @@ struct GFXPlanetHalo {
 ///Draws halos with the current projection, testing against (not writing) depth
 void GFXDrawPlanetHalos(const std::vector<GFXPlanetHalo> &halos);
 
+///A procedural cloud layer round a planet (see gldrv/gl_planet_clouds.cpp)
+struct GFXPlanetClouds {
+    Vector center;          ///planet centre relative to the camera, metres
+    float radius = 0;       ///planet radius, metres
+    float base = 1.004f;    ///cloud base, in planet radii from the centre
+    float top = 1.009f;     ///cloud tops, in planet radii from the centre
+    Vector axes[3] = {Vector(1, 0, 0), Vector(0, 1, 0), Vector(0, 0, 1)}; ///planet's own axes (y: pole), world space
+    Vector sun{0, 0, 1};    ///unit direction from the planet towards its light
+    Vector seed{0, 0, 0};   ///offset into the noise, so each planet's clouds are its own
+    GFXColor color{1, 1, 1, 1};
+    GFXColor underglow{0, 0, 0, 1};
+    float coverage = 0.45f;
+    float opacity = 0.9f;
+    float softness = 0.3f;
+    float scale = 7.0f;
+    int detail = 5;
+    float bands = 0.2f;
+    float swirl = 0.3f;
+    float night = 0.02f;
+    float drift = 0;        ///how far the layer has turned round the pole, radians
+    float evolve = 0;       ///how far the cloud shapes have changed
+};
+
+///Draws cloud layers with the current projection, testing against (not writing) depth
+void GFXDrawPlanetClouds(const std::vector<GFXPlanetClouds> &layers);
+
 ///A swirling plasma vortex, the jump drive's portal (see gldrv/gl_jump_vortex.cpp)
 struct GFXJumpVortex {
     Vector center;              ///centre of its mouth relative to the camera, metres
