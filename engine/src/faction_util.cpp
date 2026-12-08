@@ -37,6 +37,7 @@
 #include "cmd/unit_generic.h"
 #include "gfx/aux_texture.h"
 #include "gfx/animation.h"
+#include "gfx/comm_head.h"
 #include "cmd/music.h"
 #include "root_generic/vega_random.h"
 
@@ -151,6 +152,14 @@ void FactionUtil::LoadFactionPlaylists() {
 
 Animation *FactionUtil::createAnimation(const char *anim) {
     return new Animation(anim);
+}
+
+void FactionUtil::PreloadCommFaces(const std::vector<Animation *> *faces) {
+    if (faces != nullptr) {
+        for (const Animation *face : *faces) {
+            CommHead::Preload(face);
+        }
+    }
 }
 
 Texture *FactionUtil::createTexture(const char *tex, bool force) {

@@ -301,7 +301,11 @@ public:
         return soundfile;
     }
 
-    void SetCommAnimation(Animation *ani, Unit *un) override;
+    void SetCommAnimation(Animation *ani, Unit *un, float mood = 0) override;
+
+    bool CommSpeak(Unit *un, const std::string &sound) override;
+
+    bool CommMood(const std::string &mood) override;
 
     void SetStaticAnimation() override;
 

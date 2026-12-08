@@ -390,6 +390,89 @@ void SetDJEnabled(bool enabled) {
     }
 }
 
+void Head(int room, std::string index, std::string file, float x, float y, float width, float height) {
+    BaseInterface::Room *newroom = CheckRoom(room);
+    if (!newroom) {
+        return;
+    }
+    newroom->objs.push_back(new BaseInterface::Room::BaseHead(index, file, x, y, width, height));
+}
+
+/// Calls f for each head of that name in the room
+template<typename F>
+static void ForHeads(int room, const std::string &index, F f) {
+    BaseInterface::Room *newroom = CheckRoom(room);
+    if (!newroom) {
+        return;
+    }
+    for (BaseInterface::Room::BaseObj *obj : newroom->objs) {
+        if (obj && obj->index == index) {
+            if (auto *head = dynamic_cast<BaseInterface::Room::BaseHead *>(obj)) {
+                f(head->head);
+            }
+        }
+    }
+}
+
+void HeadKey(int room, std::string index, std::string key, float weight) {
+    ForHeads(room, index, [&](TalkingHead &head) {
+        head.Pose().SetKey(key, weight);
+    });
+}
+
+void HeadBone(int room, std::string index, std::string bone, float pitch, float yaw, float roll) {
+    const float radians = static_cast<float>(M_PI) / 180.0f;
+    ForHeads(room, index, [&](TalkingHead &head) {
+        head.Pose().SetBone(bone, Vector(pitch, yaw, roll) * radians, Vector(0, 0, 0));
+    });
+}
+
+void HeadSpeak(int room, std::string index, std::string sound, float elapsed) {
+    ForHeads(room, index, [&](TalkingHead &head) {
+        head.Performance().Speak(sound, elapsed);
+    });
+}
+
+void HeadSpeakFor(int room, std::string index, float seconds) {
+    ForHeads(room, index, [&](TalkingHead &head) {
+        head.Performance().SpeakFor(seconds);
+    });
+}
+
+void HeadStop(int room, std::string index) {
+    ForHeads(room, index, [&](TalkingHead &head) {
+        head.Performance().StopSpeaking();
+    });
+}
+
+void HeadMood(int room, std::string index, std::string mood) {
+    ForHeads(room, index, [&](TalkingHead &head) {
+        head.Performance().SetMood(mood);
+    });
+}
+
+void HeadBackground(int room, std::string index, std::string name) {
+    ForHeads(room, index, [&](TalkingHead &head) {
+        head.SetBackground(::HeadBackground::Load(name));
+    });
+}
+
+void HeadRoomBackground(int room, std::string index, std::string sprite, float x, float y) {
+    ForHeads(room, index, [&](TalkingHead &head) {
+        head.SetBackground(::HeadBackground::FromRoom(sprite, x, y));
+    });
+}
+
+void HeadOutfit(int room, std::string index, std::string name) {
+    ForHeads(room, index, [&](TalkingHead &head) {
+        head.SetOutfit(name);
+    });
+}
+
+void PreloadHead(std::string file) {
+    TalkingHead::Preload(file);
+}
+
 void Ship(int room, std::string index, QVector pos, Vector Q, Vector R) {
     BaseInterface::Room *newroom = CheckRoom(room);
     if (!newroom) {
@@ -782,6 +865,10 @@ void EraseObj(const int room, std::string index) {
     }
     const auto first_to_remove = std::stable_partition(new_room->objs.begin(), new_room->objs.end(),
             [index](const BaseInterface::Room::BaseObj * obj) { return obj != nullptr && obj->index != index; });
+    // A head holds a large image. (Other objects stay: a script may be erasing itself.)
+    for (auto it = first_to_remove; it != new_room->objs.end(); ++it) {
+        delete dynamic_cast<BaseInterface::Room::BaseHead *>(*it);
+    }
     new_room->objs.erase(first_to_remove, new_room->objs.end());
 }
 

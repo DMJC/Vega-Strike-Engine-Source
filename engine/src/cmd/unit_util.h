@@ -78,6 +78,12 @@ bool isSun(const Unit *my_unit);
 void switchFg(Unit *my_unit, string arg);
 int communicateTo(Unit *my_unit, Unit *other_unit, float mood);
 bool commAnimation(Unit *my_unit, string anim);
+// Shows a face on a VDU, plays a sound and moves the face's mouth to it; sound and mood may be ""
+bool commSpeak(Unit *my_unit, string face, string sound, string mood);
+// Moves the mouth of the face on a VDU to a sound, which it does not play
+bool commVoice(Unit *my_unit, string sound);
+// The face a unit's pilot has when it calls the player
+void setCommFace(Unit *my_unit, string face, int sex);
 bool JumpTo(Unit *unit, string system);
 int isPlayerStarship(const Unit *un);
 void setECM(Unit *un, int NewECM);  //short fix

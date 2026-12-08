@@ -433,6 +433,17 @@ void BaseInterface::Room::BaseShip::Draw(BaseInterface *base) {
     }
 }
 
+void BaseInterface::Room::BaseHead::Draw(BaseInterface *base) {
+    if (!head.Valid()) {
+        return;
+    }
+    // As many pixels as it covers in the base's part of the window
+    GLint viewport[4];
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    head.Render(static_cast<int>(viewport[2] * width * 0.5f), static_cast<int>(viewport[3] * height * 0.5f));
+    head.Show(x, y, width, height);
+}
+
 void BaseInterface::Room::Draw(BaseInterface *base) const {
     size_t i;
     for (i = 0; i < objs.size(); i++) {

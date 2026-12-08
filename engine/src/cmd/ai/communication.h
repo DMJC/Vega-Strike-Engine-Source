@@ -42,6 +42,8 @@ public:
         float messagedelta;
         vector<unsigned int> edges;
         int GetSound(unsigned char sex, unsigned int multiple, float &gain);
+        /// The file of that sound; empty if there is none
+        std::string GetSoundFile(unsigned char sex, unsigned int multiple) const;
         bool StopSound(unsigned char sex);
         std::string GetMessage(unsigned int &multiple) const;
         void AddSound(std::string soundfile, unsigned char sex, float gain = 1.0f);

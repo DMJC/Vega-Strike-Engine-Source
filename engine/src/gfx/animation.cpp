@@ -92,7 +92,7 @@ Animation::Animation(const char *FileName,
         enum FILTER ismipmapped,
         bool camorient,
         bool appear_near_by_radius,
-        const GFXColor &c) : mycolor(c) {
+        const GFXColor &c) : mycolor(c), file_name(FileName) {
     Identity(local_transformation);
     VSCONSTRUCT2('a')
     //repeat = Rep;

@@ -314,6 +314,9 @@ voidEXPORT_UTIL1( switchFg, std::string, arg
 )
 EXPORT_UTIL2(int, communicateTo, UnitWrapper, other_unit, float, mood)
 EXPORT_UTIL1(bool, commAnimation, std::string, anim)
+EXPORT_UTIL3(bool, commSpeak, std::string, face, std::string, sound, std::string, mood)
+EXPORT_UTIL1(bool, commVoice, std::string, sound)
+voidEXPORT_UTIL2( setCommFace, std::string, face, int, sex )
 EXPORT_UTIL1(bool, JumpTo, std::string, system)
 EXPORT_UTIL0(int, isPlayerStarship)
 voidEXPORT_UTIL1( setECM,

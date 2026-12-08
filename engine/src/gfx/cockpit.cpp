@@ -2292,17 +2292,35 @@ void GameCockpit::SetStaticAnimation() {
     }
 }
 
-void GameCockpit::SetCommAnimation(Animation *ani, Unit *un) {
+bool GameCockpit::CommSpeak(Unit *un, const std::string &sound) {
+    for (VDU *each_vdu : vdu) {
+        if (each_vdu != nullptr && each_vdu->CommSpeak(un, sound)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool GameCockpit::CommMood(const std::string &mood) {
+    for (VDU *each_vdu : vdu) {
+        if (each_vdu != nullptr && each_vdu->CommMood(mood)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void GameCockpit::SetCommAnimation(Animation *ani, Unit *un, float mood) {
     bool seti = false;
     for (unsigned int i = 0; i < vdu.size(); i++) {
-        if (vdu[i]->SetCommAnimation(ani, un, false)) {
+        if (vdu[i]->SetCommAnimation(ani, un, false, mood)) {
             seti = true;
             break;
         }
     }
     if (!seti) {
         for (unsigned int i = 0; i < vdu.size(); i++) {
-            if (vdu[i]->SetCommAnimation(ani, un, true)) {
+            if (vdu[i]->SetCommAnimation(ani, un, true, mood)) {
                 break;
             }
         }

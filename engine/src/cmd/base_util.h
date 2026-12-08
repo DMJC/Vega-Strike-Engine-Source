@@ -69,6 +69,27 @@ void PlayVideo(int room, std::string index);
 void StopVideo(int room, std::string index);
 void SetVideoCallback(int room, std::string index, std::string callback);
 void SetDJEnabled(bool enabled);
+/// An animated 3D character from a mesh file, centred at x, y (-1 to 1)
+void Head(int room, std::string index, std::string file, float x, float y, float width, float height);
+/// Sets a shape key's weight on a head (0 to 1)
+void HeadKey(int room, std::string index, std::string key, float weight);
+/// Turns one of a head's bones, in degrees about the model's axes
+void HeadBone(int room, std::string index, std::string bone, float pitch, float yaw, float roll);
+/// Moves a head's mouth to a sound that began `elapsed` seconds ago (it is not played)
+void HeadSpeak(int room, std::string index, std::string sound, float elapsed);
+/// Moves a head's mouth for a while, for a line without a sound
+void HeadSpeakFor(int room, std::string index, float seconds);
+void HeadStop(int room, std::string index);
+/// neutral, happy, angry, sad, surprised, worried or stern
+void HeadMood(int room, std::string index, std::string mood);
+/// Puts one of meshes/heads/backgrounds behind a head ("none" for nothing)
+void HeadBackground(int room, std::string index, std::string name);
+/// Puts a room's own picture behind a head, blurred: the sprite, and where the room draws it
+void HeadRoomBackground(int room, std::string index, std::string sprite, float x, float y);
+/// Dresses a head in one of its head.json's outfits
+void HeadOutfit(int room, std::string index, std::string name);
+/// Loads a head's model ahead of its use
+void PreloadHead(std::string file);
 void Ship(int room, std::string index, QVector pos, Vector R, Vector Q);
 void LinkPython(int room,
         std::string index,

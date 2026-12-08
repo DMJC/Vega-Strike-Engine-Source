@@ -1629,7 +1629,7 @@ unsigned int FireKeyboard::DoSpeechAndAni(Unit *un, Unit *parent, class Communic
     this->AdjustRelationTo(un, c.getCurrentState()->messagedelta);
     unsigned int retval = DoSpeech(un, parent, *c.getCurrentState());
     if (parent == _Universe->AccessCockpit()->GetParent()) {
-        _Universe->AccessCockpit()->SetCommAnimation(c.ani, un);
+        _Universe->AccessCockpit()->SetCommAnimation(c.ani, un, c.getCurrentState()->messagedelta);
     }
     this->refresh_target = true;
     return retval;
@@ -1679,6 +1679,10 @@ void FireKeyboard::ProcessCommMessage(class CommunicationMessage &c) {
     int sound = c.getCurrentState()->GetSound(c.sex, whichsound, gain);
     if (reallydospeech && !AUDIsPlaying(sound)) {
         AUDPlay(sound, QVector(0, 0, 0), Vector(0, 0, 0), gain);
+        const std::string file = c.getCurrentState()->GetSoundFile(c.sex, whichsound);
+        if (!file.empty() && parent == _Universe->AccessCockpit()->GetParent()) {
+            _Universe->AccessCockpit()->CommSpeak(un, file);
+        }
     }
 }
 

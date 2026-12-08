@@ -48,6 +48,9 @@ Animation *FactionUtil::createAnimation(const char *anim) {
     return NULL;
 }
 
+void FactionUtil::PreloadCommFaces(const std::vector<Animation *> *faces) {
+}
+
 Texture *FactionUtil::createTexture(const char *tex, const char *tmp, bool force) {
     return NULL;
 }

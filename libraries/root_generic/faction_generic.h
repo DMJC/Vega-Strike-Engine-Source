@@ -178,6 +178,8 @@ Texture *getForceLogo(int faction);
 Texture *getSquadLogo(int faction);
 
 Animation *createAnimation(const char *anim);
+/// Loads the 3D models of comm faces, if they have any (faces may be NULL)
+void PreloadCommFaces(const std::vector<Animation *> *faces);
 Texture *createTexture(const char *tex, const char *tmp, bool force = false);
 Texture *createTexture(const char *tex, bool force = false);
 std::vector<class Animation *> *GetAnimation(int faction, int n, unsigned char &sex);

@@ -29,6 +29,7 @@
 
 #include "cmd/unit_generic.h"
 #include "gfx/sprite.h"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,8 @@ class GameCockpit;
 class VDU : public VSSprite {
 private:
     class Animation *comm_ani;
+    std::unique_ptr<class CommHead> comm_head;     // shown instead of comm_ani, if it has a model
+    bool CommDone() const;
     UnitContainer communicating;
     /// TextOnly="1" in the .cpt: the target mode shows its text, without the target's picture
     bool text_only = false;
@@ -136,7 +139,10 @@ public:
     void SwitchMode(Unit *parent);
     void SetViewingStyle(VIEWSTYLE vm);
     void Scroll(int howmuch);
-    bool SetCommAnimation(Animation *ani, Unit *unit, bool force);
+    bool SetCommAnimation(Animation *ani, Unit *unit, bool force, float mood = 0);
+///Moves the mouth of a 3D face to a sound. unit NULL: whoever it is. False if it shows no such face
+    bool CommSpeak(Unit *unit, const std::string &sound);
+    bool CommMood(const std::string &mood);
     Unit *GetCommunicating();
     bool CheckCommAnimation(Unit *un) const; //returns true if unit is talkin or uninterruptable going on
     ~VDU() override;

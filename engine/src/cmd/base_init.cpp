@@ -101,6 +101,17 @@ BOOST_PYTHON_MODULE(Base) {
     boost::python::def("Python", &BaseUtil::Python);
     boost::python::def("EraseLink", &BaseUtil::EraseLink);
     boost::python::def("Ship", &BaseUtil::Ship);
+    boost::python::def("Head", &BaseUtil::Head);
+    boost::python::def("HeadKey", &BaseUtil::HeadKey);
+    boost::python::def("HeadBone", &BaseUtil::HeadBone);
+    boost::python::def("HeadSpeak", &BaseUtil::HeadSpeak);
+    boost::python::def("HeadSpeakFor", &BaseUtil::HeadSpeakFor);
+    boost::python::def("HeadStop", &BaseUtil::HeadStop);
+    boost::python::def("HeadMood", &BaseUtil::HeadMood);
+    boost::python::def("HeadBackground", &BaseUtil::HeadBackground);
+    boost::python::def("HeadRoomBackground", &BaseUtil::HeadRoomBackground);
+    boost::python::def("HeadOutfit", &BaseUtil::HeadOutfit);
+    boost::python::def("PreloadHead", &BaseUtil::PreloadHead);
     boost::python::def("Texture", &BaseUtil::Texture);
     boost::python::def("Video", &BaseUtil::Video);
     boost::python::def("VideoStream", &BaseUtil::VideoStream);

@@ -36,6 +36,9 @@
 #include "src/config_xml.h"
 #include "root_generic/vs_globals.h"
 #include "cmd/pilot.h"
+#include "src/universe_util.h"
+#include <map>
+#include <vector>
 #include "src/universe.h"
 
 using std::string;
@@ -72,11 +75,55 @@ int communicateTo(Unit *my_unit, Unit *other_unit, float mood) {
         if (other_unit) {
             Animation *ani = other_unit->pilot->getCommFace(other_unit, mood, sex);
             if (NULL != ani) {
-                tmp->SetCommAnimation(ani, other_unit);
+                tmp->SetCommAnimation(ani, other_unit, mood);
             }
         }
     }
     return sex;
+}
+
+static Animation *CommAnimationNamed(const string &anim) {
+    static Hashtable<std::string, Animation, 63> AniHashTable;
+    Animation *vid = AniHashTable.Get(anim);
+    if (NULL == vid) {
+        vid = new Animation(anim.c_str());
+        AniHashTable.Put(anim, vid);
+    }
+    return vid;
+}
+
+bool commSpeak(Unit *my_unit, string face, string sound, string mood) {
+    Cockpit *cockpit = my_unit ? _Universe->isPlayerStarship(my_unit) : nullptr;
+    if (!cockpit) {
+        return false;
+    }
+    cockpit->SetCommAnimation(CommAnimationNamed(face), NULL);
+    if (!mood.empty()) {
+        cockpit->CommMood(mood);
+    }
+    if (!sound.empty()) {
+        UniverseUtil::playSoundCockpit(sound);
+        cockpit->CommSpeak(NULL, sound);
+    }
+    return true;
+}
+
+bool commVoice(Unit *my_unit, string sound) {
+    Cockpit *cockpit = my_unit ? _Universe->isPlayerStarship(my_unit) : nullptr;
+    return cockpit && cockpit->CommSpeak(NULL, sound);
+}
+
+void setCommFace(Unit *my_unit, string face, int sex) {
+    if (!my_unit) {
+        return;
+    }
+    // Kept: pilots hold on to them
+    static auto &faces = *new std::map<std::string, std::vector<Animation *>>;
+    std::vector<Animation *> &moods = faces[face];
+    if (moods.empty()) {
+        moods.push_back(CommAnimationNamed(face));
+    }
+    my_unit->pilot->SetCommFace(&moods, static_cast<unsigned char>(sex));
 }
 
 bool commAnimation(Unit *my_unit, string anim) {
@@ -85,13 +132,7 @@ bool commAnimation(Unit *my_unit, string anim) {
     }
     Cockpit *tmp;
     if ((tmp = _Universe->isPlayerStarship(my_unit))) {
-        static Hashtable<std::string, Animation, 63> AniHashTable;
-        Animation *vid = AniHashTable.Get(anim);
-        if (NULL == vid) {
-            vid = new Animation(anim.c_str());
-            AniHashTable.Put(anim, vid);
-        }
-        tmp->SetCommAnimation(vid, NULL);
+        tmp->SetCommAnimation(CommAnimationNamed(anim), NULL);
         return true;
     } else {
         return false;

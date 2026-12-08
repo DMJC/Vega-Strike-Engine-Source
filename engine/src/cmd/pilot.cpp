@@ -52,6 +52,13 @@ void Pilot::SetComm(Unit *parent) {
     this->faction = parent->faction;
     //GET BETTER REACTION TIME AND RANK HERE
     comm_face = FactionUtil::GetRandCommAnimation(faction, parent, gender);
+    FactionUtil::PreloadCommFaces(comm_face);
+}
+
+void Pilot::SetCommFace(std::vector<Animation *> *faces, unsigned char sex) {
+    comm_face = faces;
+    gender = sex;
+    FactionUtil::PreloadCommFaces(comm_face);
 }
 
 float Pilot::adjustSpecificRelationship(Unit *parent, void *aggressor, float factor, int faction) {

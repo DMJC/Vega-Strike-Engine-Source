@@ -32,6 +32,7 @@
 #include "gfx_generic/vec.h"
 
 #include <stack>
+#include <string>
 
 #include "gfx_generic/quaternion.h"
 
@@ -52,6 +53,8 @@ class Animation : public AnimatedTexture {
 
     unsigned char options;
 
+    std::string file_name;
+
     void InitAnimation();
 
 public:
@@ -67,6 +70,11 @@ public:
             1));
 
     ~Animation() override;
+
+    /// As it was asked for; empty if not made from a named file
+    const std::string &FileName() const {
+        return file_name;
+    }
 
     void Draw();
 

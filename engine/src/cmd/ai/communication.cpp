@@ -174,6 +174,11 @@ int FSM::Node::GetSound(unsigned char sex, unsigned int multiple, float &gain) {
     }
 }
 
+std::string FSM::Node::GetSoundFile(unsigned char sex, unsigned int multiple) const {
+    const size_t index = multiple + static_cast<size_t>(sex) * messages.size();
+    return index < soundfiles.size() ? soundfiles[index] : std::string();
+}
+
 bool FSM::Node::StopSound(unsigned char sex) {
     unsigned int index = ((unsigned int) sex) * messages.size();
     bool ret = false;

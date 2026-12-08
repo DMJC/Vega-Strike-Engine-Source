@@ -32,6 +32,7 @@
 #include "cmd/basecomputer.h"
 #include "gfx/hud.h"
 #include "gfx/sprite.h"
+#include "gfx/talking_head.h"
 #include <cstdio>
 #include "gui/imgui_support.h"
 
@@ -289,6 +290,21 @@ public:
                     QVector pos,
                     const std::string &ind) :
                     BaseObj(ind), mat(r0, r1, r2, r3, r4, r5, r6, r7, r8, QVector(pos.i / 2, pos.j / 2, pos.k)) {
+            }
+        };
+        /// An animated 3D character
+        class BaseHead : public BaseObj {
+        public:
+            void Draw(::BaseInterface *base) override;
+            TalkingHead head;
+            float x, y, width, height;
+
+#ifdef BASE_MAKER
+            void EndXML( FILE *fp ) override {}
+#endif
+
+            BaseHead(const std::string &ind, const std::string &file, float x, float y, float width, float height) :
+                    BaseObj(ind), head(file), x(x), y(y), width(width), height(height) {
             }
         };
         class BaseVSSprite : public BaseObj {

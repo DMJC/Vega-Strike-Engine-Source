@@ -59,6 +59,17 @@ int communicateTo(Unit *my_unit, Unit *other_unit, float mood) {
     return 0;
 }
 
+bool commSpeak(Unit *my_unit, string face, string sound, string mood) {
+    return false;
+}
+
+bool commVoice(Unit *my_unit, string sound) {
+    return false;
+}
+
+void setCommFace(Unit *my_unit, string face, int sex) {
+}
+
 bool commAnimation(Unit *my_unit, string anim) {
     return false;
 }

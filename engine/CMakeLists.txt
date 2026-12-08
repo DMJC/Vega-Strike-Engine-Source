@@ -366,6 +366,10 @@ SET(LIBGFXCLIENT_SOURCES
     src/gfx/camera.cpp
     src/gfx/cockpit_display.cpp
     src/gfx/mesh_deform.cpp
+    src/gfx/comm_head.cpp
+    src/gfx/talking_head.cpp
+    src/gfx/head_performance.cpp
+    src/gfx/head_settings.cpp
     src/gfx/stereo_camera.cpp
     src/gfx/xr_device.cpp
     src/gfx/cockpit_xml.cpp

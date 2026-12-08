@@ -44,6 +44,8 @@ public:
     }
 
     void SetComm(Unit *comm_unit); //so we can specialize base sort of people
+    /// faces is not copied, and must last
+    void SetCommFace(std::vector<Animation *> *faces, unsigned char sex);
     Animation *getCommFace(Unit *parent, float moon, unsigned char &gender);
 
     float getReactionTime() {

@@ -45,6 +45,7 @@
 #include "cmd/beam.h"
 #include "root_generic/xml_support.h"
 #include "gfx/animation.h"
+#include "gfx/comm_head.h"
 #include "root_generic/galaxy_gen.h"
 #include "src/universe_util.h"
 #include "vegadisk/vsfilesystem.h"
@@ -833,7 +834,23 @@ void VDU::DrawScanningMessage() {
     //tp->Draw(MangleString ("Scanning target...",_Universe->AccessCamera()->GetNebula()!=NULL?.4:0),0,true);
 }
 
-bool VDU::SetCommAnimation(Animation *ani, Unit *un, bool force) {
+bool VDU::CommDone() const {
+    return comm_head ? comm_head->Done() : comm_ani == nullptr || comm_ani->Done();
+}
+
+bool VDU::CommSpeak(Unit *unit, const std::string &sound) {
+    if (!comm_head || (unit != nullptr && !(communicating == unit))) {
+        return false;
+    }
+    comm_head->Speak(sound);
+    return true;
+}
+
+bool VDU::CommMood(const std::string &mood) {
+    return comm_head && comm_head->SetMood(mood);
+}
+
+bool VDU::SetCommAnimation(Animation *ani, Unit *un, bool force, float mood) {
     if (comm_ani == NULL || force) {
         if (posmodes & COMM) {
             if (ani != NULL && comm_ani == NULL) {
@@ -843,6 +860,7 @@ bool VDU::SetCommAnimation(Animation *ani, Unit *un, bool force) {
             }
             if (ani) {
                 comm_ani = ani;
+                comm_head = CommHead::For(ani, mood);
                 ani->Reset();
             }
             communicating.SetUnit(un);
@@ -854,7 +872,7 @@ bool VDU::SetCommAnimation(Animation *ani, Unit *un, bool force) {
 
 Unit *VDU::GetCommunicating() {
     if (comm_ani) {
-        if (!comm_ani->Done()) {
+        if (!CommDone()) {
             return communicating.GetUnit();
         }
     }
@@ -907,8 +925,17 @@ void VDU::DrawComm() {
         GFXEnable(TEXTURE0);
         GFXDisable(LIGHTING);
 
-        comm_ani->DrawAsVSSprite(this);
-        if (comm_ani->Done()) {
+        if (comm_head) {
+            comm_head->Draw(*this);
+        } else {
+            // Upright even where the cockpit gives the VDU a positive height
+            float w, h;
+            GetSize(w, h);
+            SetSize(w, -fabs(h));
+            comm_ani->DrawAsVSSprite(this);
+            SetSize(w, h);
+        }
+        if (CommDone()) {
             if (thismode.size() > 1) {
                 if (configuration().graphics.hud.switch_back_from_comms) {
                     thismode.pop_back();
@@ -920,6 +947,7 @@ void VDU::DrawComm() {
             }
             communicating.SetUnit(NULL);
             comm_ani = NULL;
+            comm_head.reset();
         }
         GFXDisable(TEXTURE0);
     } else {
@@ -1577,8 +1605,9 @@ void VDU::Draw(GameCockpit *parentcp, Unit *parent, const GFXColor &color) {
     tp->SetSize(x + w, y - h - .5 * fabs(w / cols));
     targ = parent->Target();
     if (thismode.back() != COMM && comm_ani != NULL) {
-        if (comm_ani->Done()) {
+        if (CommDone()) {
             comm_ani = NULL;
+            comm_head.reset();
             communicating.SetUnit(NULL);
         }
     }
@@ -1713,7 +1742,7 @@ void VDU::SwitchMode(Unit *parent) {
 }
 
 bool VDU::CheckCommAnimation(Unit *un) const {
-    if (comm_ani && comm_ani->Done() == false) {
+    if (comm_ani && CommDone() == false) {
         if (communicating == un || communicating == NULL) {
             return true;
         }

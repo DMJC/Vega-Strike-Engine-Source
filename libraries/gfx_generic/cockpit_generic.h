@@ -349,7 +349,16 @@ public:
     static void TurretControl(const KBData &, KBSTATE) {
     }
 
-    virtual void SetCommAnimation(Animation *ani, Unit *un) {
+    virtual void SetCommAnimation(Animation *ani, Unit *un, float mood = 0) {
+    }
+
+    /// Moves the mouth of the 3D face of a unit (NULL: anyone) on a VDU to a sound
+    virtual bool CommSpeak(Unit *un, const std::string &sound) {
+        return false;
+    }
+
+    virtual bool CommMood(const std::string &mood) {
+        return false;
     }
 
     virtual void SetStaticAnimation() {
