@@ -73,6 +73,9 @@ public:
     bool LoadSuccess() const;
     void Draw();
     void DrawWithImGui(ImDrawList *drawList);
+    /// Draws the sprite's image at its own size in pixels, centred on the screen
+    /// (the sprite's size and position are not used)
+    void DrawWithImGuiCentredAtImageSize(ImDrawList *drawList);
 /**
  * Draw at specified coordinates given by 4 endpoints.
  *

@@ -2014,10 +2014,11 @@ void GameCockpit::Draw() {
                     static VSSprite QuitSprite("quit.sprite", BILINEAR, GFXTRUE);
                     static VSSprite QuitCompatSprite("quit.spr", BILINEAR, GFXTRUE);
 
+                    // At the image's own size, in the middle of the screen
                     if (QuitSprite.LoadSuccess()) {
-                        QuitSprite.DrawWithImGui(overlay_list);
+                        QuitSprite.DrawWithImGuiCentredAtImageSize(overlay_list);
                     } else {
-                        QuitCompatSprite.DrawWithImGui(overlay_list);
+                        QuitCompatSprite.DrawWithImGuiCentredAtImageSize(overlay_list);
                     }
                 }
             } else {

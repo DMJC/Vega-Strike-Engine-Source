@@ -337,6 +337,34 @@ void VSSprite::DrawWithImGui(ImDrawList *drawList = ImGui::GetBackgroundDrawList
     );
 }
 
+void VSSprite::DrawWithImGuiCentredAtImageSize(ImDrawList *drawList) {
+    if (!surface) {
+        return;
+    }
+    surface->MakeActive(0, 0);
+    GLint gl_id = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &gl_id);
+    if (gl_id <= 0) {
+        return;
+    }
+    GLint image_width = 0;
+    GLint image_height = 0;
+    glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &image_width);
+    glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &image_height);
+    if (image_width <= 0 || image_height <= 0) {
+        return;
+    }
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
+    const ImVec2 top_left(std::floor((display.x - image_width) * 0.5f), std::floor((display.y - image_height) * 0.5f));
+    drawList->AddImage(
+            static_cast<ImTextureID>(static_cast<uintptr_t>(gl_id)),
+            top_left,
+            ImVec2(top_left.x + image_width, top_left.y + image_height),
+            ImVec2(0.0f, 0.0f),     // the image's top row first, as it loads
+            ImVec2(1.0f, 1.0f),
+            IM_COL32(255, 255, 255, 255));
+}
+
 void VSSprite::SetPosition(const float &x1, const float &y1) {
     xcenter = x1;
     ycenter = y1;
