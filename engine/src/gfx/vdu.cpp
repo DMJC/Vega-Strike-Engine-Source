@@ -869,14 +869,9 @@ void VDU::DrawNav(GameCockpit *cp, Unit *you, Unit *targ, const Vector &nav) {
     if (targ) {
         nam = reformatName(targ->name);
     }
-    int faction =
-            FactionUtil::GetFactionIndex(UniverseUtil::GetGalaxyFaction(_Universe->activeStarSystem()->getFileName()));
     std::string navdata =
-            std::string("#ff0000Sector:\n     #ffff00" + getStarSystemSector(
-                    _Universe->activeStarSystem()->getFileName())
-                    + "\n\n#ff0000System:\n     #ffff00") + _Universe->activeStarSystem()->getName() + " ("
-                    + FactionUtil::GetFactionName(faction)
-                    + ")\n\n#ff0000Target:\n  #ffff00" + (targ ? getUnitNameAndFgNoBase(targ) : std::string("Nothing"))
+            std::string("#ff0000System\n#ffff00") + _Universe->activeStarSystem()->getName()
+                    + "\n\n#ff0000Destination\n#ffff00" + (targ ? getUnitNameAndFgNoBase(targ) : std::string("None"))
                     + "\n\n#ff0000Range: #ffff00"
                     + PrettyDistanceString(((you && targ) ? DistanceTwoTargets(you, targ) : 0.0));
     const float auto_message_lim = configuration().graphics.auto_message_time_lim_flt;
