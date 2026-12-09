@@ -652,6 +652,7 @@ SET(VEGASTRIKE_SOURCES
     src/gldrv/gl_primitives.cpp
     src/gldrv/gl_renderer.cpp
     src/gldrv/gl_render_target.cpp
+    src/gldrv/gl_procedural_nebula.cpp
     src/gldrv/gl_planet_halo.cpp
     src/gldrv/gl_planet_clouds.cpp
     src/gldrv/gl_jump_vortex.cpp

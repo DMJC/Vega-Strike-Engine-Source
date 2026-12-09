@@ -55,6 +55,7 @@ struct BackdropSpec {
 // Per-system settings for what is drawn behind everything else. Every field
 // defaults to the behaviour systems had before these settings existed.
 struct BackgroundSettings {
+    bool procedural_nebula = false;      // deterministic sky generated from the system path
     bool draw_skybox = true;             // false: no skybox; clear to the fill color instead
     bool fill_color_set = false;         // false: the fill color is space_background
     GFXColor color{1, 1, 1, 1};          // the skybox tint, or the fill color without a skybox
@@ -69,6 +70,8 @@ class Background {
     bool degamma;
     GFXColor color;
     bool draw_skybox;
+    bool procedural_nebula;
+    float nebula_seed;
     bool fill_color_set;
     StarVlist *stars;
     struct Backdrop {

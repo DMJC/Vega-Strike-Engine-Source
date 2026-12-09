@@ -48,6 +48,7 @@ struct Star_XML {
     GFXColor backgroundColor;
     bool backgroundDegamma;
     bool backgroundColorSet = false;      // backgroundColor was given in the system file
+    bool proceduralNebula = false;        // proceduralNebula="true" in the system file
     bool drawSkybox = true;               // skybox="false" in the system file
     float starBrightnessExponent = 1;
     std::vector<BackdropSpec> backdrops;  // <Backdrop> elements

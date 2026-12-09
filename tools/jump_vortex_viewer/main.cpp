@@ -69,6 +69,19 @@ constexpr Kind C = Kind::Color;
 std::vector<Param> MakeParams() {
     // The engine's values as they stand: "Reset all" goes back to these
     std::vector<Param> p = {
+        {"Nebula background", "bg_seed", "System seed", I, {}, V1(42), 0, 10000, "Same seed produces the same sky, independently of the vortex"},
+        {"Nebula background", "bg_yaw", "Look yaw", F, {}, V1(0), -180, 180, "Rotate the view through the continuous sky"},
+        {"Nebula background", "bg_pitch", "Look pitch", F, {}, V1(0), -89, 89, "Look up or down through the continuous sky"},
+        {"Nebula background", "bg_cloud", "Cloud brightness", F, {}, V1(0.45f), 0, 1, "Brightness of faint nebula clouds"},
+        {"Nebula background", "bg_scale", "Cloud scale", F, {}, V1(2.6f), 0.5f, 8, "Spatial frequency of the nebula"},
+        {"Nebula background", "bg_stars", "Star density", F, {}, V1(0.6f), 0, 1, "Density of faint stars and clusters"},
+        {"Nebula background", "bg_red_stars", "Red stars", F, {}, V1(0.15f), 0, 1, "Share of the stars that are red"},
+        {"Nebula background", "bg_blue_stars", "Blue stars", F, {}, V1(0.2f), 0, 1, "Share of the stars that are blue (the rest are white)"},
+        {"Nebula background", "bg_red_color", "Red star colour", C, {}, {1.0f, 0.22f, 0.12f}, 0, 1, ""},
+        {"Nebula background", "bg_blue_color", "Blue star colour", C, {}, {0.25f, 0.45f, 1.0f}, 0, 1, ""},
+        {"Nebula background", "bg_primary", "Violet clouds", C, {}, {0.28f, 0.09f, 0.43f}, 0, 1, "Colour of the violet gas"},
+        {"Nebula background", "bg_secondary", "Blue clouds", C, {}, {0.06f, 0.12f, 0.32f}, 0, 1, "Colour of the blue gas"},
+
         {"Geometry", "cone_depth", "Cone depth", F, {}, V1(0.8f), 0, 2, "Depth from the open rim to the core, relative to the radius"},
         {"Style", "style", "Style (0 layered, 1 simple)", I, {}, V1(0), 0, 1, "0: the layered vortex the engine draws; 1: ChatGPT's simple swirl"},
 
@@ -536,19 +549,61 @@ void main() {
 
 const char *const kBackgroundFragment = R"GLSL(#version 330 core
 in vec2 v_pos;
-uniform int u_mode;        // 0 black, 1 stars, 2 grey
+uniform int u_mode;
 uniform vec2 u_resolution;
+uniform float u_bg_seed, u_bg_yaw, u_bg_pitch, u_bg_cloud, u_bg_scale, u_bg_stars;
+uniform vec3 u_bg_primary, u_bg_secondary;
+uniform float u_bg_red_stars, u_bg_blue_stars;
+uniform vec3 u_bg_red_color, u_bg_blue_color;
 out vec4 frag_color;
-float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float noise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+    return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),
+                   mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
+               mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),
+                   mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);
+}
+float fbm(vec3 p) {
+    float v=0.0, a=0.5;
+    for (int i=0; i<5; ++i) { v+=a*noise3(p); p=p*2.03+vec3(17.1,9.2,13.7); a*=0.5; }
+    return v;
+}
+vec3 sky_direction() {
+    vec2 p = v_pos * vec2(u_resolution.x / max(u_resolution.y,1.0), 1.0) * tan(0.4);
+    vec3 d = normalize(vec3(p, -1.0));
+    float pitch = radians(u_bg_pitch), yaw = radians(u_bg_yaw);
+    d.yz = mat2(cos(pitch), sin(pitch), -sin(pitch), cos(pitch)) * d.yz;
+    d.xz = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw)) * d.xz;
+    return d;
+}
+// Each star is white, red or blue, picked by its own hash
+vec3 stars(vec3 d, float scale, float density, float seed, vec3 white) {
+    // The seed's offset stays under 256 cells: the hash takes the sine of its input, which GPUs
+    // get wrong for large numbers, so big seeds (systems' run to 9999) used to show no stars
+    vec3 p = d * scale + fract(seed * vec3(0.1309, 0.0717, 0.1931)) * 256.0;
+    vec3 base = floor(p); vec3 result = vec3(0.0);
+    for (int z=-1; z<=1; ++z) for (int y=-1; y<=1; ++y) for (int x=-1; x<=1; ++x) {
+        vec3 cell = base + vec3(x,y,z);
+        float h = hash3(cell);
+        if (h > 1.0 - density) {
+            vec3 point = cell + vec3(hash3(cell+11.3), hash3(cell+23.7), hash3(cell+39.1));
+            float dist = length(p-point);
+            float brightness = 0.18 + 0.82*pow(hash3(cell+53.9), 3.0);
+            float kind = hash3(cell+71.3);
+            vec3 tint = kind < u_bg_red_stars ? u_bg_red_color
+                      : (kind < u_bg_red_stars + u_bg_blue_stars ? u_bg_blue_color : white);
+            result += tint * brightness * exp(-dist*dist / 0.026);
+        }
+    }
+    return result;
 }
 void main() {
-    if (u_mode == 2) {
-        frag_color = vec4(vec3(0.18), 1.0);
-        return;
-    }
-    vec3 c = vec3(0.0);
+    if (u_mode == 2) { frag_color=vec4(vec3(0.18),1); return; }
+    if (u_mode == 0) { frag_color=vec4(0,0,0,1); return; }
     if (u_mode == 1) {
+        vec3 c = vec3(0.0);
         vec2 px = (v_pos * 0.5 + 0.5) * u_resolution;
         for (int layer = 0; layer < 2; ++layer) {
             float cell = layer == 0 ? 9.0 : 23.0;
@@ -561,8 +616,25 @@ void main() {
                 c += vec3(0.85, 0.85, 1.0) * b * exp(-d * d / (layer == 0 ? 0.6 : 1.2));
             }
         }
+        frag_color = vec4(c, 1.0);
+        return;
     }
-    frag_color = vec4(c, 1.0);
+    vec3 d=sky_direction(); float seed=u_bg_seed;
+    vec3 off=vec3(seed*0.173,seed*0.097,seed*0.137);
+    vec3 p=d*u_bg_scale+off;
+    vec3 warp=vec3(fbm(p+13.1),fbm(p+29.3),fbm(p+47.7))-0.5;
+    float cloud=fbm(p+warp*1.8);
+    float detail=fbm(p*2.7+warp*2.0+19.2);
+    float dust=fbm(p*1.2+71.0);
+    float structure=pow(smoothstep(0.27,0.68,cloud),1.8)*(0.35+0.8*detail);
+    structure*=mix(0.25,1.0,smoothstep(0.30,0.65,dust));
+    structure += 0.45 * pow(smoothstep(0.42, 0.72, detail), 2.0) * smoothstep(0.3, 0.65, cloud);
+    vec3 tint=mix(u_bg_secondary,u_bg_primary,smoothstep(0.35,0.65,fbm(p*0.7+43.0)));
+    vec3 color=vec3(0.001,0.001,0.003)+tint*structure*u_bg_cloud;
+    float cluster=smoothstep(0.38,0.7,fbm(d*7.0+off+93.0));
+    color += stars(d, 420.0, u_bg_stars*(0.08+0.16*cluster), seed, vec3(1.0))*0.55;
+    color += stars(d, 145.0, u_bg_stars*0.045, seed+7.0, vec3(1.0))*0.9;
+    frag_color=vec4(color,1);
 }
 )GLSL";
 
@@ -841,6 +913,7 @@ int main(int argc, char **argv) {
 
     std::string background_log;
     GLuint background = Link(kBackgroundVertex, kBackgroundFragment, background_log);
+    if (!background) { std::fprintf(stderr, "Background shader failed: %s\n", background_log.c_str()); return 1; }
 
     // tunnel.frag: the cockpit's view of the jump, full screen, reloaded whenever it changes
     const std::string tunnel_path = std::string(VORTEX_SHADER_DIR) + "/tunnel.frag";
@@ -886,7 +959,7 @@ int main(int argc, char **argv) {
 
     // View settings
     int lifecycle = arg_cockpit ? Cockpit : Departure;
-    int background_mode = 1;
+    int background_mode = 3;
     float jump_delay = 3.0f;     ///seconds the departure gate grows for
     float shrink = 0.95f;        ///engine's jump_animation_shrink, per frame
     float rest = 0.7f;           ///pause between loops
@@ -895,6 +968,7 @@ int main(int argc, char **argv) {
     float speed = 1.0f;
     bool paused = false;
     bool show_panel = true;
+    bool background_only = false;
     bool screenshot = false;
     std::string status;
 
@@ -1097,6 +1171,12 @@ int main(int argc, char **argv) {
         // Background
         glUseProgram(background);
         glUniform1i(glGetUniformLocation(background, "u_mode"), background_mode);
+        for (const Param &q : params) {
+            if (std::string(q.name).rfind("bg_", 0) != 0) continue;
+            const GLint loc = glGetUniformLocation(background, (std::string("u_") + q.name).c_str());
+            if (q.kind == Kind::Color) glUniform3fv(loc, 1, q.value);
+            else glUniform1f(loc, q.value[0]);
+        }
         glUniform2f(glGetUniformLocation(background, "u_resolution"), static_cast<float>(width),
                 static_cast<float>(height));
         glBindVertexArray(vao);
@@ -1107,7 +1187,7 @@ int main(int argc, char **argv) {
         if (solo_cloud) {
             intensity = 0.0f;
         }
-        if (vortex_program && (pink_shows || (vortex.size > 0.0f && intensity > 0.0f)) && !solo_cloud) {
+        if (!background_only && vortex_program && (pink_shows || (vortex.size > 0.0f && intensity > 0.0f)) && !solo_cloud) {
             glEnable(GL_BLEND);
             glBlendFunc(GL_ONE, GL_ONE);
             const GLuint p = vortex_program;
@@ -1169,7 +1249,7 @@ int main(int argc, char **argv) {
 
         // The energy cloud: its picture on the subdivided quad, rippled in the vertex shader
         warp_amp_used = 0.0f;
-        if (warp_program && energy && (cloud > 0.0f || warp_wireframe)) {
+        if (!background_only && warp_program && energy && (cloud > 0.0f || warp_wireframe)) {
             const int cells = SnapSubdivisions(Get(params, "ec_subdiv"));
             if (warp_mesh.cells != cells) {
                 BuildWarpMesh(warp_mesh, cells);
@@ -1233,7 +1313,7 @@ int main(int argc, char **argv) {
         }
 
         // The cockpit's view of the jump, full screen, over everything (premultiplied alpha)
-        if (lifecycle == Cockpit && tunnel_program && (tj_white > 0.0f || tj_tunnel > 0.0f || tj_dest > 0.0f || tj_streaks > 0.0f)) {
+        if (!background_only && lifecycle == Cockpit && tunnel_program && (tj_white > 0.0f || tj_tunnel > 0.0f || tj_dest > 0.0f || tj_streaks > 0.0f)) {
             const GLuint tp = tunnel_program;
             glUseProgram(tp);
             glEnable(GL_BLEND);
@@ -1366,7 +1446,8 @@ int main(int argc, char **argv) {
                     ImGui::SliderFloat("Shrink per frame", &shrink, 0.8f, 1.0f, "%.3f");
                     ImGui::SliderFloat("Pause between loops (s)", &rest, 0.0f, 3.0f);
                 }
-                ImGui::Combo("Background", &background_mode, "Black\0Stars\0Grey\0");
+                ImGui::Combo("Background", &background_mode, "Black\0Stars\0Grey\0Procedural nebula\0");
+                ImGui::Checkbox("Background only", &background_only);
                 ImGui::SliderFloat("Zoom", &zoom, 0.1f, 3.0f);
                 ImGui::SliderFloat("Tilt (degrees)", &tilt_degrees, -85.0f, 85.0f);
                 ImGui::SliderFloat("Time speed", &speed, 0.0f, 4.0f);
@@ -1390,7 +1471,7 @@ int main(int argc, char **argv) {
                 if (cockpit_group && lifecycle != Cockpit) {
                     continue;
                 }
-                const bool applies = cockpit_group || g == "Style" || g == "Geometry" || g == "Energy cloud" || g == "Pink cloud" || g == "Lifecycle" || g == "Particles" || (g == "Simple swirl") == simple;
+                const bool applies = cockpit_group || g == "Nebula background" || g == "Style" || g == "Geometry" || g == "Energy cloud" || g == "Pink cloud" || g == "Lifecycle" || g == "Particles" || (g == "Simple swirl") == simple;
                 if (!applies) {
                     continue;
                 }

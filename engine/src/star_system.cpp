@@ -614,6 +614,7 @@ void StarSystem::createBackground(Star_XML *xml) {
 #endif
 
     BackgroundSettings background_settings;
+    background_settings.procedural_nebula = xml->proceduralNebula;
     background_settings.draw_skybox = xml->drawSkybox;
     background_settings.fill_color_set = xml->backgroundColorSet;
     background_settings.color = xml->backgroundColor;

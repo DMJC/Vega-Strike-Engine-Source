@@ -575,6 +575,9 @@ struct GFXPlanetClouds {
 ///Draws cloud layers with the current projection, testing against (not writing) depth
 void GFXDrawPlanetClouds(const std::vector<GFXPlanetClouds> &layers);
 
+///Draw a deterministic procedural sky for a system; false if the shader is unavailable.
+bool GFXDrawProceduralNebula(float seed);
+
 ///A swirling plasma vortex, the jump drive's portal (see gldrv/gl_jump_vortex.cpp)
 struct GFXJumpVortex {
     Vector center;              ///centre of its mouth relative to the camera, metres

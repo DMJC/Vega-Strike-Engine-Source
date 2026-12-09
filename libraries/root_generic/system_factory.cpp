@@ -215,6 +215,7 @@ void SystemFactory::processSystem(Star_XML *xml, Object &object) {
     //   backgroundColor="r g b [a]"  tints the skybox; with no skybox, fills the sky
     //   farStars="N"                 number of far stars, instead of graphics.num_far_stars
     //   starBrightness="e"           instead of graphics.far_stars_brightness_exponent
+    xml->proceduralNebula = getBoolAttribute(object, "proceduralNebula", xml->proceduralNebula);
     xml->drawSkybox = getBoolAttribute(object, "skybox", xml->drawSkybox);
     if (object.attributes.count("backgroundcolor")) {
         xml->backgroundColorSet = parseColor(object.attributes["backgroundcolor"], xml->backgroundColor);

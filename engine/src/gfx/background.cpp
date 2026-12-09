@@ -47,6 +47,7 @@
 #include <float.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 const float size = 100;
 
 Background::Background(const char *file,
@@ -54,7 +55,15 @@ Background::Background(const char *file,
         const std::string &filename,
         const BackgroundSettings &settings)
         : Enabled(true), degamma(settings.degamma), color(settings.color), draw_skybox(settings.draw_skybox),
+        procedural_nebula(settings.procedural_nebula), nebula_seed(0),
         fill_color_set(settings.fill_color_set), stars(NULL) {
+    // FNV-1a over the full system path: stable between visits and processes.
+    uint32_t hash = 2166136261u;
+    for (unsigned char c : filename) { hash = (hash ^ c) * 16777619u; }
+    nebula_seed = static_cast<float>(hash % 10000u);
+    if (procedural_nebula) {
+        VS_LOG(info, (boost::format("Procedural nebula for %1%, seed %2%") % filename % nebula_seed));
+    }
     string temp;
     const string starspritetextures = configuration().graphics.far_stars_sprite_texture;
     const float starspritesize = configuration().graphics.far_stars_sprite_size_flt;
@@ -232,13 +241,22 @@ void Background::BackgroundClone::FreeClone() {
 void Background::Draw() {
     // Enabled is the player's graphics.background setting; draw_skybox is the
     // system's own. A system without a skybox is cleared to its fill color.
-    const bool skybox = Enabled && draw_skybox;
-    if (skybox) {
+    bool skybox = Enabled && draw_skybox;
+    const bool procedural = Enabled && procedural_nebula;
+    if (skybox || procedural) {
         GFXClear(GFXFALSE);
     } else if (Enabled && fill_color_set) {
         GFXClearToColor(color);
     } else {
         GFXClear(GFXTRUE);
+    }
+    if (procedural) {
+        // On failure, retain the system's ordinary skybox or fill colour.
+        if (GFXDrawProceduralNebula(nebula_seed)) {
+            skybox = false;
+        } else if (!skybox) {
+            if (fill_color_set) GFXClearToColor(color); else GFXClear(GFXTRUE);
+        }
     }
     if (skybox) {
         if (degamma) {
