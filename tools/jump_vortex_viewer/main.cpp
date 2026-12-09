@@ -81,6 +81,9 @@ std::vector<Param> MakeParams() {
         {"Nebula background", "bg_blue_color", "Blue star colour", C, {}, {0.25f, 0.45f, 1.0f}, 0, 1, ""},
         {"Nebula background", "bg_primary", "Violet clouds", C, {}, {0.28f, 0.09f, 0.43f}, 0, 1, "Colour of the violet gas"},
         {"Nebula background", "bg_secondary", "Blue clouds", C, {}, {0.06f, 0.12f, 0.32f}, 0, 1, "Colour of the blue gas"},
+        {"Nebula background", "bg_red", "Red clouds", C, {}, {0.43f, 0.09f, 0.10f}, 0, 1, "Colour of the red gas, in patches over the violet and blue"},
+        {"Nebula background", "bg_red_share", "Red share", F, {}, V1(0.35f), 0, 1, "In a mixed sky, how much of it the red gas takes: 0 none, 1 most"},
+        {"Nebula background", "bg_palette", "Gas (-1 from seed)", I, {}, V1(-1), -1, 4, "-1: chosen from the seed, as the game does; 0 none, 1 red, 2 violet, 3 blue, 4 mixed"},
 
         {"Geometry", "cone_depth", "Cone depth", F, {}, V1(0.8f), 0, 2, "Depth from the open rim to the core, relative to the radius"},
         {"Style", "style", "Style (0 layered, 1 simple)", I, {}, V1(0), 0, 1, "0: the layered vortex the engine draws; 1: ChatGPT's simple swirl"},
@@ -533,6 +536,21 @@ double FoldSafeAmplitude(const Warp &w, double t, double wanted) {
     return std::max(limit, 0.0);
 }
 
+/// Which gas a system's sky has, from its seed: 0 none (stars only), 1 red, 2 violet,
+/// 3 blue, 4 all three. The same as engine/src/gldrv/gl_procedural_nebula.cpp's.
+int NebulaPalette(float seed) {
+    uint32_t h = static_cast<uint32_t>(seed) * 2654435761u;
+    h ^= h >> 15;
+    h *= 0x2c1b3c6du;
+    h ^= h >> 12;
+    const uint32_t roll = h % 100u;
+    if (roll < 15u) return 0;   // 15% no gas
+    if (roll < 35u) return 1;   // 20% red
+    if (roll < 55u) return 2;   // 20% violet
+    if (roll < 75u) return 3;   // 20% blue
+    return 4;                   // 25% mixed
+}
+
 // ---------------------------------------------------------------- shaders
 
 const char *const kVortexVertex = R"GLSL(#version 330 core
@@ -567,7 +585,9 @@ in vec2 v_pos;
 uniform int u_mode;
 uniform vec2 u_resolution;
 uniform float u_bg_seed, u_bg_yaw, u_bg_pitch, u_bg_cloud, u_bg_scale, u_bg_stars;
-uniform vec3 u_bg_primary, u_bg_secondary;
+uniform vec3 u_bg_primary, u_bg_secondary, u_bg_red;
+uniform float u_bg_red_share;
+uniform float u_palette;     // see NebulaPalette
 uniform float u_bg_red_stars, u_bg_blue_stars;
 uniform vec3 u_bg_red_color, u_bg_blue_color;
 out vec4 frag_color;
@@ -584,6 +604,18 @@ float fbm(vec3 p) {
     float v=0.0, a=0.5;
     for (int i=0; i<5; ++i) { v+=a*noise3(p); p=p*2.03+vec3(17.1,9.2,13.7); a*=0.5; }
     return v;
+}
+// The gas's colour for the system's palette (see NebulaPalette): 1 red, 2 violet or 3 blue
+// alone, in lighter and darker shades; 4 all three, violet and blue blending with red patches
+vec3 gas_tint(vec3 p, float palette, vec3 red, vec3 violet, vec3 blue, float red_share) {
+    float shade = smoothstep(0.35, 0.65, fbm(p*0.7+43.0));
+    if (palette < 1.5) return mix(red*0.6, red, shade);
+    if (palette < 2.5) return mix(violet*0.6, violet, shade);
+    if (palette < 3.5) return mix(blue*0.6, blue, shade);
+    vec3 tint = mix(blue, violet, shade);
+    // Red patches from their own large-scale noise; the larger red_share, the more sky they take
+    float red_from = mix(0.66, 0.36, red_share);
+    return mix(tint, red, smoothstep(red_from, red_from+0.08, fbm(p*0.6+131.0)));
 }
 vec3 sky_direction() {
     vec2 p = v_pos * vec2(u_resolution.x / max(u_resolution.y,1.0), 1.0) * tan(0.4);
@@ -644,7 +676,8 @@ void main() {
     float structure=pow(smoothstep(0.27,0.68,cloud),1.8)*(0.35+0.8*detail);
     structure*=mix(0.25,1.0,smoothstep(0.30,0.65,dust));
     structure += 0.45 * pow(smoothstep(0.42, 0.72, detail), 2.0) * smoothstep(0.3, 0.65, cloud);
-    vec3 tint=mix(u_bg_secondary,u_bg_primary,smoothstep(0.35,0.65,fbm(p*0.7+43.0)));
+    if (u_palette < 0.5) structure = 0.0;       // no gas: stars only
+    vec3 tint=gas_tint(p, u_palette, u_bg_red, u_bg_primary, u_bg_secondary, u_bg_red_share);
     vec3 color=vec3(0.001,0.001,0.003)+tint*structure*u_bg_cloud;
     float cluster=smoothstep(0.38,0.7,fbm(d*7.0+off+93.0));
     color += stars(d, 420.0, u_bg_stars*(0.08+0.16*cluster), seed, vec3(1.0))*0.55;
@@ -1203,10 +1236,15 @@ int main(int argc, char **argv) {
         glUseProgram(background);
         glUniform1i(glGetUniformLocation(background, "u_mode"), background_mode);
         for (const Param &q : params) {
-            if (std::string(q.name).rfind("bg_", 0) != 0) continue;
+            if (std::string(q.name).rfind("bg_", 0) != 0 || std::string(q.name) == "bg_palette") continue;
             const GLint loc = glGetUniformLocation(background, (std::string("u_") + q.name).c_str());
             if (q.kind == Kind::Color) glUniform3fv(loc, 1, q.value);
             else glUniform1f(loc, q.value[0]);
+        }
+        {
+            const int chosen = static_cast<int>(std::lround(Get(params, "bg_palette")));
+            const int palette = chosen < 0 ? NebulaPalette(Get(params, "bg_seed")) : chosen;
+            glUniform1f(glGetUniformLocation(background, "u_palette"), static_cast<float>(palette));
         }
         glUniform2f(glGetUniformLocation(background, "u_resolution"), static_cast<float>(width),
                 static_cast<float>(height));
