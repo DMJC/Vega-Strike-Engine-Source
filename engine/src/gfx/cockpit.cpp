@@ -165,6 +165,24 @@ void GameCockpit::EjectDock() {
     going_to_dock_screen = true;
 }
 
+namespace {
+/// Automatic landing's memory between frames. After it docks the player with a
+/// unit, `last` stays on that unit with `warned` off: when the player next
+/// launches, the ship is moved out of the landing zone so it is not landed
+/// again at once. A launch from a base the player reached some other way (the
+/// dock key, or a saved game docking them on load) does the same: see OnDockEnd.
+struct AutoLandingMemory {
+    bool warned = false;
+    const void *last = nullptr;
+    double docked_at = -FLT_MAX;
+};
+
+AutoLandingMemory &autoLanding() {
+    static AutoLandingMemory memory;
+    return memory;
+}
+} // namespace
+
 void GameCockpit::DoAutoLanding(Unit *un, Unit *target) {
     if (!un || !target) {
         return;
@@ -213,9 +231,10 @@ void GameCockpit::DoAutoLanding(Unit *un, Unit *target) {
     float dist = diffvec.Magnitude() - un->rSize() - rsize;
     diffvec.Normalize();
 
-    static bool haswarned = false;
-    static void *lastwarned = nullptr;
-    static float docktime = -FLT_MAX;
+    AutoLandingMemory &memory = autoLanding();
+    bool &haswarned = memory.warned;
+    const void *&lastwarned = memory.last;
+    double &docktime = memory.docked_at;
     if (dist < lessthan && haswarned && lastwarned == target) {
         //CrashForceDock(target,un,true);
         un->SetPosAndCumPos(target->Position() + diffvec.Scale(un->rSize() + rsize + AutoLandingMoveDistance));
@@ -226,9 +245,12 @@ void GameCockpit::DoAutoLanding(Unit *un, Unit *target) {
     } else if (haswarned == false && lastwarned == target) {
         if (getNewTime() - docktime > SIMULATION_ATOM * 2) {
             haswarned = false;
-            un->SetPosAndCumPos(UniverseUtil::SafeEntrancePoint(
-                    target->Position() + diffvec * (rsize + moveout + un->rSize()),
-                    un->rSize() * 1.1));
+            // Out of the landing zone, unless the launch has already left it
+            if (dist < warnless) {
+                un->SetPosAndCumPos(UniverseUtil::SafeEntrancePoint(
+                        target->Position() + diffvec * (rsize + moveout + un->rSize()),
+                        un->rSize() * 1.1));
+            }
             lastwarned = nullptr;
         }
     } else if (dist < warnless) {
@@ -2796,6 +2818,12 @@ void GameCockpit::SetParent(Unit *unit, const QVector &startloc) {
 void GameCockpit::OnDockEnd(Unit *station, Unit *ship) {
     if (ship->IsPlayerShip()) {
         updateRadar(ship);
+        // Leaving a base: automatic landing moves the ship clear of its landing zone, as
+        // it does after landing there itself, instead of landing it straight back
+        AutoLandingMemory &landing = autoLanding();
+        landing.warned = false;
+        landing.last = station;
+        landing.docked_at = getNewTime();
         if (DockingCutscenes::Enabled()) {
             DockingCutscenes::state().pending_takeoff.SetUnit(station);
         }
