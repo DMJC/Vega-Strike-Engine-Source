@@ -34,8 +34,9 @@
  *     wisps, filaments, haze and outward-drifting particles, all built from
  *     one tileable fBm noise texture wound into a spiral in polar coordinates;
  *  1. a counter-rotating white-hot core on a quad at the cone's apex;
- *  2. a billowing magenta-to-blue energy cloud across the mouth, which shows
- *     first, before the cone appears;
+ *  2. the jump_energy_cloud.png picture across the mouth, on a finely
+ *     subdivided square whose vertices a travelling wave packet pushes about,
+ *     so the picture ripples in rings; it shows first, before the cone appears;
  *  3. the jump_pink_cloud.png picture on a square across the mouth, which
  *     spins, grows and then contracts.
  *
@@ -74,6 +75,8 @@ constexpr int kPictureUnit = 6;
 constexpr int kNoiseSize = 256;
 /// Segments round the cone's rim
 constexpr int kConeSegments = 128;
+/// Cells along each side of the energy cloud's mesh
+constexpr int kCloudCells = 128;
 
 const char *const kVertexBody = R"GLSL(
 layout(location = 0) in vec3 a_position;   // relative to the camera, metres
@@ -91,82 +94,79 @@ void main() {
 )GLSL";
 
 const char *const kFragmentBody = R"GLSL(
-// Baked from tools/jump_vortex_viewer: its vortex.frag with the settings in its
-// vortex_params.txt made constants. Change the look in the viewer, then bake again.
+// Baked from tools/jump_vortex_viewer (bake_vortex.py): its vortex.frag with the
+// settings in its vortex_params.txt made constants. Change the look in the viewer, then bake again.
 
-in vec2 v_uv;               // -1..1 across the layer's disc or square
+in vec2 v_uv;               // -1..1 across the disc
 
 uniform sampler2D u_noise;  // tileable greyscale fBm
-uniform float u_time;       // seconds since the cone appeared
+uniform float u_time;       // the vortex's animation clock (runs backwards while it collapses, if set)
 uniform float u_intensity;  // 0..1
 uniform vec2 u_seed;        // offset into the noise
-uniform int u_layer;        // 0 cone, 1 core quad, 2 energy cloud, 3 pink cloud picture
+uniform int u_layer;        // 0 cone, 1 core quad, 3 pink cloud picture
 uniform sampler2D u_pink_tex;   // jump_pink_cloud.png
 uniform float u_pink_angle;     // radians it has turned
-uniform float u_cloud_time; // seconds since the cloud began
-// Energy cloud
-const float k_cloud_gain = 0.201;
-const float k_cloud_billow = 0.5;
-const float k_cloud_churn = 1.0;
-const vec3 k_cloud_center = vec3(0.921569, 0.019608, 0.968627);
-const vec3 k_cloud_edge = vec3(0.031373, 0.219608, 0.815686);
-const float k_cloud_blend = 0.2;
 
+// Simple swirl
 
 // Spiral and motion
-const float k_twist = 0.627;          // turns of angular offset, rim to core
-const float k_twist_curve = 0.5;    // exponent on the radius: 0.5 winds hardest near the core
-const float k_spin = 0.202;           // turns per second
-const float k_inflow = 0.12;         // inward drift, log-radius units per second
+const float k_twist = 0.646;          // turns of angular offset, rim to core
+const float k_twist_curve = 0.1;    // exponent on the radius: 0.5 winds hardest near the core
+const float k_spin = 0.262;           // turns per second
+const int k_spin_reverse = 0;     // 1: the arms turn the other way
+const float k_inflow = 0.676;         // inward drift, log-radius units per second
 const float k_spaghetti = 0.0;      // spaghettification: how much longer features get towards the rim
-const float k_spaghetti_curve = 1.0;// how the stretch grows with radius: 1 steadily, > 1 mostly near the rim
+const float k_spaghetti_curve = 0.644;// how the stretch grows with radius: 1 steadily, > 1 mostly near the rim
 // Turbulence
-const float k_turb_scale = 1.158;
-const float k_turb_speed = 1.0;
+const float k_turb_scale = 0.187;
+const float k_turb_speed = 2.374;
 const float k_turb_angle = 0.09;
 const float k_turb_radius = 0.28;
 // Broad ribbons
-const int k_arm_count = 4;
-const float k_arm_shape = 0.8;      // exponent on the arm wave: < 1 fattens the arms
+const int k_arm_count = 8;
+const float k_arm_shape = 0.783;      // exponent on the arm wave: < 1 fattens the arms
 const float k_arm_mix = 0.32;        // 0 all noise .. 1 all regular arms
 const int k_ribbon_freq = 2;
-const float k_ribbon_radial = 0.461;
-const float k_ribbon_lo = 0.15;
-const float k_ribbon_hi = 0.75;
+const float k_ribbon_radial = 1.41;
+const float k_ribbon_lo = 0.211;
+const float k_ribbon_hi = 0.683;
 // Wisps
 const int k_wisp_freq = 10;
-const float k_wisp_radial = 0.319;
-const float k_wisp_speed = 1.6;
-const float k_wisp_lo = 0.35;
-const float k_wisp_hi = 0.85;
+const float k_wisp_radial = 0.05;
+const float k_wisp_speed = 2.168;
+const float k_wisp_lo = 0.134;
+const float k_wisp_hi = 0.399;
 // Filaments
 const int k_fil_freq = 9;
-const float k_fil_radial = 1.503;
-const float k_fil_power = 5.0;
-const float k_fil_gain = 2.5;
+const float k_fil_radial = 1.655;
+const float k_fil_power = 5.424;
+const float k_fil_gain = 3.424;
 // Mixing and brightness
-const float k_w_ribbons = 1.153;
-const float k_w_wisps = 0.504;
-const float k_w_fil = 1.559;
+const float k_w_ribbons = 0.87;
+const float k_w_wisps = 0.533;
+const float k_w_fil = 2.0;
 const float k_gain = 1.088;
 const float k_inner_boost = 2.088;
-const float k_outer_dim = 0.55;
+const float k_outer_dim = 0.349;
 const float k_edge_start = 0.5;
-const float k_haze = 0.5;
-const float k_outer_wisps = 0.65;
+const float k_haze = 0.64;
+const float k_outer_wisps = 0.541;
 // Glow and core
-const float k_glow = 0.28;
-const float k_glow_size = 0.12;
-const float k_core_size = 0.125;
+const float k_glow = 2.0;
+const float k_glow_size = 1.0;
+const float k_core_size = 0.5;
 const float k_core_gain = 0.9;
-const float k_core_spin = -0.18;
+const float k_core_spin = 0.209;
+const int k_core_spin_reverse = 0;    // 1: the core turns the other way
 const float k_core_flow = 0.22;
 const float k_mottle = 0.7;
 // Outward-moving white particles
-const int k_particle_count = 56;
+const int k_particle_count = 0;
 const float k_particle_speed = 1.0;
 const float k_particle_turns = 2.0;
-const float k_particle_size = 0.002;
+const int k_particle_reverse = 0;     // 1: the particles curl the other way
+const float k_particle_spread = 1.0;    // how far out they go, fraction of the cone's radius
+const float k_particle_size = 0.001;
 const float k_particle_gain = 0.424;
 // Colours
 const vec3 k_c0 = vec3(0.094118, 0.0, 0.301961);              // outer wisps
@@ -180,6 +180,11 @@ const vec3 k_core_color = vec3(0.901961, 0.701961, 1.0);      // the core's edge
 out vec4 frag_color;
 
 const float TAU = 6.28318531;
+
+// -1 when a part's Reverse switch is on
+float direction(int reverse) {
+    return reverse == 1 ? -1.0 : 1.0;
+}
 
 float noise(vec2 p) {
     return texture(u_noise, p).r;
@@ -211,8 +216,8 @@ float particle_field(vec2 uv) {
         float id = float(i) + u_seed.x * 71.0 + u_seed.y * 193.0;
         float phase = fract(particle_hash(id + 2.0) + u_time * k_particle_speed
                             * mix(0.75, 1.25, particle_hash(id + 3.0)));
-        float radius = phase * 0.96;
-        float angle = TAU * (particle_hash(id + 4.0) + k_particle_turns * phase);
+        float radius = phase * 0.96 * k_particle_spread;
+        float angle = TAU * (particle_hash(id + 4.0) + k_particle_turns * direction(k_particle_reverse) * phase);
         vec2 center = radius * vec2(cos(angle), sin(angle));
         float size = k_particle_size * mix(0.6, 1.4, particle_hash(id + 5.0));
         float distance_to_particle = length(uv - center);
@@ -222,23 +227,6 @@ float particle_field(vec2 uv) {
         light += (dot_light + 0.3 * glow) * fade * mix(0.6, 1.0, particle_hash(id + 6.0));
     }
     return light * k_particle_gain;
-}
-
-// A soft, billowing ball of energy: hot magenta in the middle, blue at a ragged,
-// cauliflower edge. Sampled in x/y (not polar), so it has no seam.
-vec3 energy_cloud(vec2 uv) {
-    float t = u_cloud_time * k_cloud_churn;
-    float r = length(uv);
-    // Large billows push the edge in and out; smaller ones crinkle it
-    float big = noise(uv * 0.45 + u_seed + vec2(0.020, -0.013) * t);
-    float small = noise(uv * 1.15 + u_seed.yx + vec2(-0.031, 0.024) * t);
-    float billow = big * 0.65 + small * 0.35 - 0.5;
-    float shape = 1.0 - smoothstep(0.62, 0.98, r + billow * k_cloud_billow);
-    // Soft, cloudy texture inside
-    float puff = noise(uv * 2.3 + u_seed * 2.9 + vec2(0.04, 0.03) * t);
-    float body = shape * (0.72 + 0.56 * puff);
-    vec3 color = mix(k_cloud_edge, k_cloud_center, exp(-r * r / k_cloud_blend));
-    return color * body * k_cloud_gain;
 }
 
 void main() {
@@ -262,10 +250,6 @@ void main() {
     if (r >= 1.0) {
         discard;
     }
-    if (u_layer == 2) {
-        frag_color = vec4(energy_cloud(uv) * u_intensity, 1.0);
-        return;
-    }
     if (u_layer == 1) {
     vec3 color = k_glow_color * exp(-r * r / k_glow_size) * k_glow * (1.0 - smoothstep(k_edge_start, 1.0, r));
     float angle = atan(uv.y, uv.x) / TAU;
@@ -273,7 +257,7 @@ void main() {
     float core = exp(-r * r / k_core_size);
     // A separate, counter-rotating energy layer: its motion does not depend
     // on the purple arms' spin, inflow, or turbulence controls.
-    float ca = angle + k_core_spin * t + 0.35 * (1.0 - sqrt(max(r, 0.0)));
+    float ca = angle + k_core_spin * direction(k_core_spin_reverse) * t + 0.35 * (1.0 - sqrt(max(r, 0.0)));
     float cr = log(max(r, 0.008)) * 0.38 - k_core_flow * t;
     float energy = noise(vec2(ca * 5.0, cr) + u_seed * 1.3);
     float fine = noise(vec2(ca * 9.0, cr * 1.7) + u_seed.yx * 2.1);
@@ -281,6 +265,9 @@ void main() {
     float halo_core = exp(-r * r / max(k_core_size * 2.5, 0.001));
     color += k_core_color * halo_core * 0.18 * k_core_gain;
     color += mix(k_core_color, vec3(1.0), core * core) * core * mottle * k_core_gain;
+    // Out to nothing at the quad's edge, which the cone's rim no longer hides once
+    // the core and the arms have sizes of their own
+    color *= 1.0 - smoothstep(0.75, 1.0, r);
 
         frag_color = vec4(color * u_intensity, 1.0);
         return;
@@ -292,7 +279,7 @@ void main() {
 
     float rad = max(r * (1.0 + warp.y * k_turb_radius), 0.002);
     float angle = atan(uv.y, uv.x) / TAU;
-    float a = angle + k_twist * (1.0 - pow(rad, k_twist_curve)) + k_spin * t + warp.x * k_turb_angle;
+    float a = angle + k_twist * (1.0 - pow(rad, k_twist_curve)) + k_spin * direction(k_spin_reverse) * t + warp.x * k_turb_angle;
 
     // Spaghettification: features are stretched along the spiral by 1 + k r^p, so they grow
     // longer (not wider) the further out they are. This is the integral of 1 / (r (1 + k r^p)):
@@ -333,6 +320,92 @@ void main() {
 
     color += vec3(particle_field(uv));
     frag_color = vec4(color * u_intensity, 1.0);
+}
+)GLSL";
+
+const char *const kCloudVertexBody = R"GLSL(
+// Baked from tools/jump_vortex_viewer (bake_vortex.py): its warp_cloud.vert with the
+// settings in its vortex_params.txt made constants. The radial amplitude stays a uniform:
+// the CPU limits it so the mesh never folds.
+
+layout(location = 0) in vec2 a_position;   // original position, -1..1
+layout(location = 1) in vec2 a_uv;         // original texture coordinate
+
+uniform mat4 u_projection;
+uniform vec3 u_center;          // centre of the vortex's mouth, relative to the camera, metres
+uniform vec3 u_right;           // the mouth's axes, scaled to the cloud's half-width and half-height
+uniform vec3 u_up;
+uniform vec3 u_forward;         // unit, along the cone
+uniform float u_scale;          // GFX_SCALE
+uniform float u_progress;       // 0..1 through the ripple animation
+uniform int u_deform;           // 0: draw the flat mesh (before and after the animation)
+const int k_ec_mode = 0;             // 0 radial XY, 1 perpendicular Z, 2 both
+const float k_ec_travel = 1.4;         // how far the packet's centre moves over the animation
+const float k_ec_wavelength = 0.14;     // distance between ripples
+const float k_ec_packet = 0.16;         // Gaussian sigma of the packet
+uniform float u_radial_amp;     // radial displacement (already limited so nothing folds)
+const float k_ec_z_amp = 0.0;          // perpendicular displacement
+const float k_ec_attack_end = 0.15;     // deformation grows in over 0..attack_end
+const float k_ec_decay_start = 0.55;    // and dies away over decay_start..decay_end
+const float k_ec_decay_end = 1.0;
+const float k_ec_damping = 0.0;        // extra exponential damping over the animation (0: none)
+const float k_ec_edge_start = 0.8;     // the quad's border is held still from here outward
+const float k_ec_edge_end = 1.0;
+
+out vec2 v_uv;
+
+const float TWO_PI = 6.28318530718;
+
+// Scalar displacement at an original position: wave x packet x time x falloffs
+float displacement(vec2 original, float t) {
+    float r = length(original);
+    float distance_to_packet = r - t * k_ec_travel;
+    float wave = sin(TWO_PI * distance_to_packet / k_ec_wavelength);
+    float q = distance_to_packet / k_ec_packet;
+    float envelope = exp(-0.5 * q * q);
+    float temporal = smoothstep(0.0, k_ec_attack_end, t) * (1.0 - smoothstep(k_ec_decay_start, k_ec_decay_end, t))
+            * exp(-k_ec_damping * t);
+    float centre = smoothstep(0.0, 0.05, r);
+    float edge = 1.0 - smoothstep(k_ec_edge_start, k_ec_edge_end, max(abs(original.x), abs(original.y)));
+    return wave * envelope * temporal * centre * edge;
+}
+
+void main() {
+    v_uv = a_uv;
+    vec3 position = vec3(a_position, 0.0);
+    if (u_deform == 1) {
+        float t = clamp(u_progress, 0.0, 1.0);
+        float d = displacement(a_position, t);
+        float r = length(a_position);
+        vec2 direction = a_position / max(r, 0.00001);
+        if (k_ec_mode != 1) {
+            position.xy += direction * d * u_radial_amp;
+        }
+        if (k_ec_mode != 0) {
+            position.z += d * k_ec_z_amp;
+        }
+    }
+    // The ripple's z is in the quad's half-widths, towards the viewer as in the viewer (forward points away)
+    vec3 world = u_center + u_right * position.x + u_up * position.y - u_forward * (position.z * length(u_right));
+    gl_Position = u_projection * vec4(world * u_scale, 1.0);
+}
+)GLSL";
+
+const char *const kCloudFragmentBody = R"GLSL(
+// The energy cloud's texture, unlit, at the given opacity. Drawn additively
+// (ONE, ONE) like the rest of the effect, so the colour is the texture's
+// colour times its own alpha times the opacity, applied once.
+
+in vec2 v_uv;
+
+uniform sampler2D u_texture;
+uniform float u_opacity;        // 0..maximum opacity
+
+out vec4 frag_color;
+
+void main() {
+    vec4 picture = texture(u_texture, v_uv);
+    frag_color = vec4(picture.rgb * picture.a * u_opacity, 1.0);
 }
 )GLSL";
 
@@ -574,7 +647,6 @@ struct VortexProgram {
     GLint noise_sampler = -1;
     GLint picture_sampler = -1;
     GLint time = -1;
-    GLint cloud_time = -1;
     GLint intensity = -1;
     GLint seed = -1;
     GLint layer = -1;
@@ -582,6 +654,29 @@ struct VortexProgram {
 };
 
 VortexProgram g_vortex;
+
+/// The energy cloud: its picture on a grid of kCloudCells squared cells over -1..1
+struct CloudProgram {
+    bool tried = false;
+    GLuint program = 0;
+    GLuint vao = 0;
+    GLuint vbo = 0;
+    GLuint ibo = 0;
+    GLsizei index_count = 0;
+    GLint projection = -1;
+    GLint scale = -1;
+    GLint center = -1;
+    GLint right = -1;
+    GLint up = -1;
+    GLint forward = -1;
+    GLint progress = -1;
+    GLint deform = -1;
+    GLint radial_amp = -1;
+    GLint picture_sampler = -1;
+    GLint opacity = -1;
+};
+
+CloudProgram g_cloud;
 
 uint32_t Hash(uint32_t x, uint32_t y, uint32_t octave) {
     uint32_t h = x * 0x8da6b343u ^ y * 0xd8163841u ^ octave * 0xcb1ab31fu;
@@ -651,7 +746,6 @@ bool EnsureProgram() {
     g_vortex.noise_sampler = (*glGetUniformLocation_p)(p, "u_noise");
     g_vortex.picture_sampler = (*glGetUniformLocation_p)(p, "u_pink_tex");
     g_vortex.time = (*glGetUniformLocation_p)(p, "u_time");
-    g_vortex.cloud_time = (*glGetUniformLocation_p)(p, "u_cloud_time");
     g_vortex.intensity = (*glGetUniformLocation_p)(p, "u_intensity");
     g_vortex.seed = (*glGetUniformLocation_p)(p, "u_seed");
     g_vortex.layer = (*glGetUniformLocation_p)(p, "u_layer");
@@ -690,6 +784,71 @@ bool EnsureProgram() {
     glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous));
     (*glActiveTextureARB_p)(static_cast<GLenum>(active));
+    return true;
+}
+
+bool EnsureCloudProgram() {
+    if (g_cloud.tried) {
+        return g_cloud.program != 0;
+    }
+    g_cloud.tried = true;
+    const std::string version = vsgl::CurrentProfile().GLSLVersionDirective() + "\n";
+    g_cloud.program = vsgl::BuildProgram(version + kCloudVertexBody, version + kCloudFragmentBody, "jump energy cloud");
+    if (g_cloud.program == 0) {
+        VS_LOG(error, "The jump vortex's energy cloud is disabled: its shader did not build");
+        return false;
+    }
+    const GLuint p = g_cloud.program;
+    g_cloud.projection = (*glGetUniformLocation_p)(p, "u_projection");
+    g_cloud.scale = (*glGetUniformLocation_p)(p, "u_scale");
+    g_cloud.center = (*glGetUniformLocation_p)(p, "u_center");
+    g_cloud.right = (*glGetUniformLocation_p)(p, "u_right");
+    g_cloud.up = (*glGetUniformLocation_p)(p, "u_up");
+    g_cloud.forward = (*glGetUniformLocation_p)(p, "u_forward");
+    g_cloud.progress = (*glGetUniformLocation_p)(p, "u_progress");
+    g_cloud.deform = (*glGetUniformLocation_p)(p, "u_deform");
+    g_cloud.radial_amp = (*glGetUniformLocation_p)(p, "u_radial_amp");
+    g_cloud.picture_sampler = (*glGetUniformLocation_p)(p, "u_texture");
+    g_cloud.opacity = (*glGetUniformLocation_p)(p, "u_opacity");
+
+    // The grid: each vertex's position and its texture coordinate, the picture's top row at y = 1
+    constexpr int side = kCloudCells + 1;
+    std::vector<float> vertices;
+    vertices.reserve(side * side * 4);
+    for (int j = 0; j < side; ++j) {
+        for (int i = 0; i < side; ++i) {
+            const float x = -1.0f + 2.0f * static_cast<float>(i) / kCloudCells;
+            const float y = -1.0f + 2.0f * static_cast<float>(j) / kCloudCells;
+            vertices.insert(vertices.end(), {x, y, 0.5f * x + 0.5f, 0.5f - 0.5f * y});
+        }
+    }
+    static_assert(side * side <= 65536, "the cloud's indices are 16-bit");
+    std::vector<uint16_t> indices;
+    indices.reserve(kCloudCells * kCloudCells * 6);
+    for (int j = 0; j < kCloudCells; ++j) {
+        for (int i = 0; i < kCloudCells; ++i) {
+            const uint16_t a = static_cast<uint16_t>(j * side + i);
+            const uint16_t b = a + 1;
+            const uint16_t c = a + side;
+            const uint16_t d = c + 1;
+            indices.insert(indices.end(), {a, b, d, a, d, c});
+        }
+    }
+    g_cloud.index_count = static_cast<GLsizei>(indices.size());
+    (*glGenVertexArrays_p)(1, &g_cloud.vao);
+    (*glGenBuffersARB_p)(1, &g_cloud.vbo);
+    (*glGenBuffersARB_p)(1, &g_cloud.ibo);
+    (*glBindVertexArray_p)(g_cloud.vao);
+    GFXBindBuffer(g_cloud.vbo);
+    (*glBufferDataARB_p)(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
+    (*glEnableVertexAttribArray_p)(0);
+    (*glVertexAttribPointer_p)(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+    (*glEnableVertexAttribArray_p)(1);
+    (*glVertexAttribPointer_p)(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
+            reinterpret_cast<const void *>(2 * sizeof(float)));
+    (*glBindBufferARB_p)(GL_ELEMENT_ARRAY_BUFFER, g_cloud.ibo);
+    (*glBufferDataARB_p)(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(uint16_t), indices.data(), GL_STATIC_DRAW);
+    vsgl::BindStreamVertexArray();
     return true;
 }
 
@@ -745,10 +904,11 @@ void PushQuad(std::vector<float> &out, const GFXJumpVortex &v, float half, float
     Push(out, c - r + u, -1, 1);
 }
 
-/// The cone, as triangles: rim at the mouth, apex `cone_depth` radii along forward
+/// The cone, as triangles: rim at the mouth, `arms_size` times the cone's radius, and apex
+/// `cone_depth` radii along forward (the arms' size widens it without deepening it)
 void PushCone(std::vector<float> &out, const GFXJumpVortex &v) {
-    const float radius = v.cone_radius;
-    const Vector apex = v.center + v.forward * (v.cone_depth * radius);
+    const float radius = v.cone_radius * v.arms_size;
+    const Vector apex = v.center + v.forward * (v.cone_depth * v.cone_radius);
     auto rim = [&](int i, float &s, float &t) {
         const float angle = 6.28318530718f * static_cast<float>(i) / kConeSegments;
         s = std::cos(angle);
@@ -775,6 +935,40 @@ struct Range {
 
 } // namespace
 
+/// The energy clouds, additively, each on the rippling grid
+void DrawClouds(const std::vector<GFXJumpVortex> &vortices) {
+    bool any = false;
+    for (const GFXJumpVortex &v : vortices) {
+        any = any || (v.cloud_radius > 0.0f && v.cloud_level > 0.0f && v.cloud_texture != 0);
+    }
+    if (!any || !EnsureCloudProgram()) {
+        return;
+    }
+    vsgl::BindProgram(g_cloud.program);
+    (*glBindVertexArray_p)(g_cloud.vao);
+    (*glUniformMatrix4fv_p)(g_cloud.projection, 1, GL_FALSE, vsglState().Projection().m);
+    (*glUniform1f_p)(g_cloud.scale, static_cast<float>(GFX_SCALE));
+    (*glUniform1i_p)(g_cloud.picture_sampler, kPictureUnit);
+    (*glActiveTextureARB_p)(GL_TEXTURE0 + kPictureUnit);
+    for (const GFXJumpVortex &v : vortices) {
+        if (v.cloud_radius <= 0.0f || v.cloud_level <= 0.0f || v.cloud_texture == 0) {
+            continue;
+        }
+        glBindTexture(GL_TEXTURE_2D, v.cloud_texture);
+        const Vector right = v.right * v.cloud_radius;
+        const Vector up = v.up * (v.cloud_radius * v.cloud_aspect);
+        (*glUniform3f_p)(g_cloud.center, v.center.i, v.center.j, v.center.k);
+        (*glUniform3f_p)(g_cloud.right, right.i, right.j, right.k);
+        (*glUniform3f_p)(g_cloud.up, up.i, up.j, up.k);
+        (*glUniform3f_p)(g_cloud.forward, v.forward.i, v.forward.j, v.forward.k);
+        (*glUniform1f_p)(g_cloud.progress, v.cloud_progress);
+        (*glUniform1i_p)(g_cloud.deform, v.cloud_progress > 0.0f && v.cloud_progress < 1.0f ? 1 : 0);
+        (*glUniform1f_p)(g_cloud.radial_amp, v.cloud_ripple);
+        (*glUniform1f_p)(g_cloud.opacity, std::min(std::max(v.cloud_level, 0.0f), 4.0f));
+        glDrawElements(GL_TRIANGLES, g_cloud.index_count, GL_UNSIGNED_SHORT, nullptr);
+    }
+}
+
 void GFXDrawJumpVortices(const std::vector<GFXJumpVortex> &vortices) {
     if (vortices.empty() || !EnsureProgram()) {
         return;
@@ -792,20 +986,15 @@ void GFXDrawJumpVortices(const std::vector<GFXJumpVortex> &vortices) {
     for (const GFXJumpVortex &v : vortices) {
         if (v.cone_radius > 0.0f) {
             add(0, v.intensity, v, [&] { PushCone(vertices, v); });
-            add(1, v.intensity, v, [&] { PushQuad(vertices, v, v.cone_radius, v.cone_depth * v.cone_radius); });
-        }
-        if (v.cloud_radius > 0.0f) {
-            add(2, v.cloud_level, v, [&] { PushQuad(vertices, v, v.cloud_radius, 0.0f); });
+            add(1, v.intensity, v, [&] {
+                PushQuad(vertices, v, v.cone_radius * v.core_size, v.cone_depth * v.cone_radius);
+            });
         }
         if (v.picture_radius > 0.0f && v.picture_texture != 0) {
             // The picture's square fits inside this one, sqrt 2 larger, however it turns
             add(3, v.picture_level, v, [&] { PushQuad(vertices, v, v.picture_radius * 1.41421356f, 0.0f); });
         }
     }
-    if (ranges.empty()) {
-        return;
-    }
-
     // Leave culling, depth writes and the two units' bindings as they were found
     const bool was_culling = glIsEnabled(GL_CULL_FACE) == GL_TRUE;
     GLboolean was_writing_depth = GL_TRUE;
@@ -826,6 +1015,8 @@ void GFXDrawJumpVortices(const std::vector<GFXJumpVortex> &vortices) {
     GFXDisable(DEPTHWRITE);
     GFXDisable(CULLFACE);
 
+    DrawClouds(vortices);
+
     vsgl::BindProgram(g_vortex.program);
     (*glBindVertexArray_p)(g_vortex.vao);
     GFXBindBuffer(g_vortex.vbo);
@@ -835,7 +1026,9 @@ void GFXDrawJumpVortices(const std::vector<GFXJumpVortex> &vortices) {
     (*glUniform1f_p)(g_vortex.scale, static_cast<float>(GFX_SCALE));
     (*glUniform1i_p)(g_vortex.noise_sampler, kNoiseUnit);
     (*glUniform1i_p)(g_vortex.picture_sampler, kPictureUnit);
-    GLuint bound_picture = 0;
+    GLuint bound_picture = 0;       ///the clouds' pictures were bound on this unit: rebind for the first
+    (*glActiveTextureARB_p)(GL_TEXTURE0 + kPictureUnit);
+    glBindTexture(GL_TEXTURE_2D, 0);
     for (const Range &range : ranges) {
         const GFXJumpVortex &v = *range.vortex;
         if (range.layer == 3 && bound_picture != v.picture_texture) {
@@ -845,7 +1038,6 @@ void GFXDrawJumpVortices(const std::vector<GFXJumpVortex> &vortices) {
         }
         (*glUniform1i_p)(g_vortex.layer, range.layer);
         (*glUniform1f_p)(g_vortex.time, v.time);
-        (*glUniform1f_p)(g_vortex.cloud_time, v.cloud_time);
         (*glUniform1f_p)(g_vortex.intensity, std::min(std::max(range.level, 0.0f), 4.0f));
         (*glUniform2f_p)(g_vortex.seed, v.seed, std::fmod(v.seed * 7.31f, 1.0f));
         (*glUniform1f_p)(g_vortex.picture_angle, v.picture_angle);

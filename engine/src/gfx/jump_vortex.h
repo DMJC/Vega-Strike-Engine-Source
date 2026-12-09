@@ -42,11 +42,12 @@
  * the jump code makes on the animations it stands in for.
  *
  * Its timeline, tuned in tools/jump_vortex_viewer:
- *  - an energy cloud fades in across the mouth;
- *  - a moment later the cone and its white core appear, and the cloud dims;
+ *  - the jump_energy_cloud.png picture fades in across the mouth, rippling once;
+ *  - a moment later the cone and its white core appear;
  *  - later still the jump_pink_cloud.png picture appears, spinning, grows,
- *    then contracts to nothing, its spin reversing as it does;
- *  - once the jump is made (or the ship has arrived), everything fades out.
+ *    then contracts to nothing;
+ *  - once the jump is made (or the ship has arrived), everything fades out,
+ *    and the cone's swirl slows and runs backwards as it collapses.
  */
 class JumpVortex {
 public:
@@ -84,6 +85,9 @@ public:
     static double ConeDelay();
     /// The cone has appeared (before that only the energy cloud shows, and the cone keeps its size)
     bool ConeShowing() const;
+    /// The cone's animation clock at `now`: seconds since it appeared, running backwards
+    /// once it starts to collapse
+    double ConeTime(double now) const;
 
     /// Draws these, now, with the current camera
     static void DrawAll(const std::vector<const JumpVortex *> &vortices);

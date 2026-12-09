@@ -1,7 +1,16 @@
+bg_seed 4173
+bg_yaw -50.075
+bg_pitch 0
+bg_cloud 0.45
+bg_scale 2.6
+bg_stars 0.6
+bg_primary 0.43 0.09 0.1
+bg_secondary 0.32 0.06 0.06
 cone_depth 0.8
 style 0
 s_twist 1.894
 s_spin 0.8
+s_spin_reverse 0
 s_scale 1.5
 s_power 1.8
 s_outer 0.65
@@ -9,52 +18,58 @@ s_inner_lo 0.05
 s_inner_hi 0.25
 s_gain 1
 s_color 0.32 0.025 1
-twist 0.627
-twist_curve 0.5
-spin 0.202
-inflow 0.12
+twist 0.646
+twist_curve 0.1
+spin 0.262
+arms_size 2.872
+spin_reverse 0
+inflow 0.676
 spaghetti 0
-spaghetti_curve 1
-turb_scale 1.158
-turb_speed 1
+spaghetti_curve 0.644
+turb_scale 0.187
+turb_speed 2.374
 turb_angle 0.09
 turb_radius 0.28
-arm_count 4
-arm_shape 0.8
+arm_count 8
+arm_shape 0.783
 arm_mix 0.32
 ribbon_freq 2
-ribbon_radial 0.461
-ribbon_lo 0.15
-ribbon_hi 0.75
+ribbon_radial 1.41
+ribbon_lo 0.211
+ribbon_hi 0.683
 wisp_freq 10
-wisp_radial 0.319
-wisp_speed 1.6
-wisp_lo 0.35
-wisp_hi 0.85
+wisp_radial 0.05
+wisp_speed 2.168
+wisp_lo 0.134
+wisp_hi 0.399
 fil_freq 9
-fil_radial 1.503
-fil_power 5
-fil_gain 2.5
-w_ribbons 1.153
-w_wisps 0.504
-w_fil 1.559
+fil_radial 1.655
+fil_power 5.424
+fil_gain 3.424
+w_ribbons 0.87
+w_wisps 0.533
+w_fil 2
 gain 1.088
 inner_boost 2.088
-outer_dim 0.55
+outer_dim 0.349
 edge_start 0.5
-haze 0.5
-outer_wisps 0.65
-glow 0.28
-glow_size 0.12
-core_size 0.125
+haze 0.64
+outer_wisps 0.541
+glow 2
+glow_size 1
+core_size 0.5
 core_gain 0.9
-core_spin -0.18
+core_spin 0.209
+core_scale 1.501
+core_spin_reverse 0
 core_flow 0.22
 mottle 0.7
-particle_count 56
+particle_count 0
 particle_speed 1
 particle_turns 2
-particle_size 0.002
+particle_spread 1
+particle_reverse 0
+particle_size 0.001
 particle_gain 0.424
 c0 0.0941176 0 0.301961
 c1 0.223529 0 0.658824
@@ -63,7 +78,7 @@ c3 0.47451 0.25098 1
 c4 0.478533 0.361351 0.715686
 glow_color 0.333333 0 1
 core_color 0.901961 0.701961 1
-cloud_lead 0.3
+cloud_lead 0.369
 cloud_size 0.165
 ec_subdiv 128
 ec_mode 0
@@ -85,7 +100,9 @@ pink_gain 0.24
 pink_delay 1.018
 pink_fade_in 0.15
 pink_spin 0.3
-pink_reverse 1
+pink_scale 1
+pink_spin_reverse 0
+pink_reverse 0
 pink_turnaround 0.504
 pink_start 0.3
 pink_peak 0.594
@@ -131,6 +148,9 @@ st_width 4
 st_inner 0.12
 st_gain 1.2
 ex_stars 1
+ex_reveal 0
 ex_wall_tint 0.541176 0.415686 0.376471
 fade_in 0.35
 fade_out 2
+collapse_reverse 1
+collapse_turnaround 0.087

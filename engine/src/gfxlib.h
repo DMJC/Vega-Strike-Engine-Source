@@ -586,10 +586,15 @@ struct GFXJumpVortex {
     Vector forward{0, 0, 1};    ///...and the unit axis the cone recedes along
     float cone_radius = 0;      ///radius of the cone's mouth, metres (0: no cone)
     float cone_depth = 0;       ///depth of its apex, in radii
-    float cloud_radius = 0;     ///radius of the energy cloud, metres
+    float arms_size = 1;        ///the arms' rim, as a multiple of cone_radius (the apex stays put)
+    float core_size = 1;        ///the core's half-size, as a multiple of cone_radius
+    float cloud_radius = 0;     ///half-width of the energy cloud's picture, metres
+    float cloud_aspect = 1;     ///its height over its width
+    float cloud_progress = 0;   ///0..1 through its ripple
+    float cloud_ripple = 0;     ///the ripple's radial push, already limited so the mesh never folds
+    unsigned int cloud_texture = 0;     ///GL texture of the cloud's picture (0: none)
     float picture_radius = 0;   ///half-size of the picture's square, metres
-    float time = 0;             ///seconds since the cone appeared: its spin and turbulence
-    float cloud_time = 0;       ///seconds since the energy cloud began
+    float time = 0;             ///the cone's animation clock, seconds: its spin and turbulence
     float intensity = 0;        ///brightness of the cone and core
     float cloud_level = 0;      ///brightness of the energy cloud
     float picture_level = 0;    ///brightness of the picture

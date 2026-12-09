@@ -130,7 +130,10 @@ default.
 
 ## Not tested
 
-- Inside the engine: this is the viewer only; nothing in the engine uses it yet.
+- Inside the engine: `bake_vortex.py` bakes it into `engine/src/gldrv/gl_jump_vortex.cpp`
+  (a fixed 128-cell mesh; the fold guard runs once at startup over 129 points of
+  the ripple), drawing the data set's `textures/jump_energy_cloud.png`. It builds,
+  but has not been seen in the game.
 - Depth testing against other objects: the viewer has none.
 - Frame-rate independence was checked by reasoning (everything is driven by
   elapsed time), not measured at different frame rates.
