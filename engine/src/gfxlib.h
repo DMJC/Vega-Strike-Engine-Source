@@ -577,6 +577,8 @@ void GFXDrawPlanetClouds(const std::vector<GFXPlanetClouds> &layers);
 
 ///Draw a deterministic procedural sky for a system; false if the shader is unavailable.
 bool GFXDrawProceduralNebula(float seed);
+///The gas a system's sky has, from its seed: 0 none, 1 red, 2 violet, 3 blue, 4 all three
+int GFXProceduralNebulaPalette(float seed);
 
 ///A swirling plasma vortex, the jump drive's portal (see gldrv/gl_jump_vortex.cpp)
 struct GFXJumpVortex {

@@ -62,7 +62,9 @@ Background::Background(const char *file,
     for (unsigned char c : filename) { hash = (hash ^ c) * 16777619u; }
     nebula_seed = static_cast<float>(hash % 10000u);
     if (procedural_nebula) {
-        VS_LOG(info, (boost::format("Procedural nebula for %1%, seed %2%") % filename % nebula_seed));
+        static const char *const gas[] = {"no gas", "red gas", "violet gas", "blue gas", "red, violet and blue gas"};
+        VS_LOG(info, (boost::format("Procedural nebula for %1%, seed %2%: %3%") % filename % nebula_seed
+                % gas[GFXProceduralNebulaPalette(nebula_seed)]));
     }
     string temp;
     const string starspritetextures = configuration().graphics.far_stars_sprite_texture;

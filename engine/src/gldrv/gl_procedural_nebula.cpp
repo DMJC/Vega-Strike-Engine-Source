@@ -1,4 +1,5 @@
 /* Procedural per-system sky, based on tools/jump_vortex_viewer. */
+#include <cstdint>
 #include <string>
 #include "gl_globals.h"
 #include "gl_renderer.h"
@@ -19,12 +20,18 @@ void main() {
 const char *fragment = R"GLSL(
 in vec3 v_ray;
 uniform float u_seed;
+uniform float u_palette;     // see NebulaPalette
 out vec4 frag_color;
 // Star colours: the share of stars that are red and blue (the rest are white), and their colours
 const float k_red_stars = 0.15;
 const float k_blue_stars = 0.2;
 const vec3 k_red_color = vec3(1.0, 0.22, 0.12);
 const vec3 k_blue_color = vec3(0.25, 0.45, 1.0);
+// Gas colours. Each system has one of them, or all three, or none: see NebulaPalette
+const vec3 k_gas_violet = vec3(0.28, 0.09, 0.43);
+const vec3 k_gas_blue = vec3(0.06, 0.12, 0.32);
+const vec3 k_gas_red = vec3(0.43, 0.09, 0.10);
+const float k_gas_red_share = 0.35;       // in a mixed sky: 0 no red gas .. 1 mostly red
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float nebula_noise(vec3 p) {
     vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -59,6 +66,18 @@ vec3 stars(vec3 d, float scale, float density, float seed, vec3 white) {
     }
     return result;
 }
+// The gas's colour for the system's palette (see NebulaPalette): 1 red, 2 violet or 3 blue
+// alone, in lighter and darker shades; 4 all three, violet and blue blending with red patches
+vec3 gas_tint(vec3 p, float palette, vec3 red, vec3 violet, vec3 blue, float red_share) {
+    float shade = smoothstep(0.35, 0.65, fbm(p*0.7+43.0));
+    if (palette < 1.5) return mix(red*0.6, red, shade);
+    if (palette < 2.5) return mix(violet*0.6, violet, shade);
+    if (palette < 3.5) return mix(blue*0.6, blue, shade);
+    vec3 tint = mix(blue, violet, shade);
+    // Red patches from their own large-scale noise; the larger red_share, the more sky they take
+    float red_from = mix(0.66, 0.36, red_share);
+    return mix(tint, red, smoothstep(red_from, red_from+0.08, fbm(p*0.6+131.0)));
+}
 void main() {
     vec3 d=normalize(v_ray); float seed=u_seed;
     vec3 off=vec3(seed*0.173,seed*0.097,seed*0.137);
@@ -70,7 +89,8 @@ void main() {
     float structure=pow(smoothstep(0.27,0.68,cloud),1.8)*(0.35+0.8*detail);
     structure*=mix(0.25,1.0,smoothstep(0.30,0.65,dust));
     structure += 0.45 * pow(smoothstep(0.42, 0.72, detail), 2.0) * smoothstep(0.3, 0.65, cloud);
-    vec3 tint=mix(vec3(0.06,0.12,0.32),vec3(0.28,0.09,0.43),smoothstep(0.35,0.65,fbm(p*0.7+43.0)));
+    if (u_palette < 0.5) structure = 0.0;       // no gas: stars only
+    vec3 tint=gas_tint(p, u_palette, k_gas_red, k_gas_violet, k_gas_blue, k_gas_red_share);
     vec3 color=vec3(0.001,0.001,0.003)+tint*structure*0.45;
     float cluster=smoothstep(0.38,0.7,fbm(d*7.0+off+93.0));
     color += stars(d, 420.0, 0.6*(0.08+0.16*cluster), seed, vec3(1.0))*0.55;
@@ -79,8 +99,22 @@ void main() {
 }
 )GLSL";
 GLuint program = 0, vao = 0;
-GLint projection = -1, seed_location = -1;
+GLint projection = -1, seed_location = -1, palette_location = -1;
 bool tried = false;
+/// Which gas a system's sky has, from its seed: 0 none (stars only), 1 red, 2 violet,
+/// 3 blue, 4 all three. An integer hash, so it is the same on every GPU.
+int NebulaPalette(float seed) {
+    uint32_t h = static_cast<uint32_t>(seed) * 2654435761u;
+    h ^= h >> 15;
+    h *= 0x2c1b3c6du;
+    h ^= h >> 12;
+    const uint32_t roll = h % 100u;
+    if (roll < 15u) return 0;   // 15% no gas
+    if (roll < 35u) return 1;   // 20% red
+    if (roll < 55u) return 2;   // 20% violet
+    if (roll < 75u) return 3;   // 20% blue
+    return 4;                   // 25% mixed
+}
 bool EnsureProgram() {
     if (tried) return program != 0;
     tried = true;
@@ -89,9 +123,13 @@ bool EnsureProgram() {
     if (!program) { VS_LOG(error, "Procedural nebula shader failed; using system skybox"); return false; }
     projection = (*glGetUniformLocation_p)(program, "u_projection");
     seed_location = (*glGetUniformLocation_p)(program, "u_seed");
+    palette_location = (*glGetUniformLocation_p)(program, "u_palette");
     (*glGenVertexArrays_p)(1, &vao);
     return true;
 }
+}
+int GFXProceduralNebulaPalette(float seed) {
+    return NebulaPalette(seed);
 }
 bool GFXDrawProceduralNebula(float seed) {
     if (!EnsureProgram()) return false;
@@ -105,6 +143,7 @@ bool GFXDrawProceduralNebula(float seed) {
     (*glBindVertexArray_p)(vao);
     (*glUniformMatrix4fv_p)(projection, 1, GL_FALSE, vsglState().Projection().m);
     (*glUniform1f_p)(seed_location, seed);
+    (*glUniform1f_p)(palette_location, static_cast<float>(NebulaPalette(seed)));
     glDrawArrays(GL_TRIANGLES, 0, 3);
     vsgl::BindStreamVertexArray();
     if (depth) GFXEnable(DEPTHTEST);
