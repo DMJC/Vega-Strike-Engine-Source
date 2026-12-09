@@ -8931,18 +8931,27 @@ static void readBindingArray(const boost::json::array& array, bool is_mouse, std
         const boost::json::object& e = entry.get_object();
         vega_config::Configuration::ActionBinding b;
         b.is_mouse = is_mouse;
-        const auto* key = e.if_contains("key");
-        if (key != nullptr) { b.key = boost::json::value_to<std::string>(*key); }
-        const auto* mod = e.if_contains("modifier");
-        if (mod != nullptr) { b.modifier = boost::json::value_to<std::string>(*mod); }
-        const auto* btn = e.if_contains("button");
-        if (btn != nullptr) { b.button = boost::json::value_to<int>(*btn); }
-        const auto* joy = e.if_contains("joystick");
-        if (joy != nullptr) { b.joystick = boost::json::value_to<int>(*joy); }
-        const auto* hsw = e.if_contains("hatswitch");
-        if (hsw != nullptr) { b.hatswitch = boost::json::value_to<int>(*hsw); }
-        const auto* dir = e.if_contains("direction");
-        if (dir != nullptr) { b.direction = boost::json::value_to<std::string>(*dir); }
+        // An entry that does not read (say "button": "none"; an empty array is how
+        // a binding is left unset) is skipped: throwing here would abandon every
+        // action and axis after it
+        try {
+            const auto* key = e.if_contains("key");
+            if (key != nullptr) { b.key = boost::json::value_to<std::string>(*key); }
+            const auto* mod = e.if_contains("modifier");
+            if (mod != nullptr) { b.modifier = boost::json::value_to<std::string>(*mod); }
+            const auto* btn = e.if_contains("button");
+            if (btn != nullptr) { b.button = boost::json::value_to<int>(*btn); }
+            const auto* joy = e.if_contains("joystick");
+            if (joy != nullptr) { b.joystick = boost::json::value_to<int>(*joy); }
+            const auto* hsw = e.if_contains("hatswitch");
+            if (hsw != nullptr) { b.hatswitch = boost::json::value_to<int>(*hsw); }
+            const auto* dir = e.if_contains("direction");
+            if (dir != nullptr) { b.direction = boost::json::value_to<std::string>(*dir); }
+        } catch (const std::exception& error) {
+            VS_LOG(warning, (boost::format("Skipping the binding %1%: %2% (to leave it unbound, use an empty array)")
+                    % boost::json::serialize(entry) % error.what()));
+            continue;
+        }
         out.push_back(b);
     }
 }
