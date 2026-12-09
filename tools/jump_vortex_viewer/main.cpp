@@ -87,6 +87,7 @@ std::vector<Param> MakeParams() {
 
         {"Simple swirl", "s_twist", "Twist (radians/radius)", F, {}, V1(6.0f), -20, 20, "Winds hardest at the rim"},
         {"Simple swirl", "s_spin", "Spin (radians/s)", F, {}, V1(0.8f), -5, 5, "Rotates the whole pattern"},
+        {"Simple swirl", "s_spin_reverse", "Reverse spin", I, {}, V1(0), 0, 1, "1: turns the other way"},
         {"Simple swirl", "s_scale", "Noise scale", F, {}, V1(1.5f), 0.1f, 6, "Larger: finer plasma"},
         {"Simple swirl", "s_power", "Contrast", F, {}, V1(1.8f), 0.2f, 6, ""},
         {"Simple swirl", "s_outer", "Outer fade start", F, {}, V1(0.65f), 0, 0.99f, ""},
@@ -98,6 +99,8 @@ std::vector<Param> MakeParams() {
         {"Spiral", "twist", "Twist (turns)", F, {}, V1(0.55f), 0, 2, "Angular offset from rim to core: how tightly the arms wind"},
         {"Spiral", "twist_curve", "Twist curve", F, {}, V1(0.5f), 0.1f, 3, "< 1 winds hardest near the core; 1 winds evenly"},
         {"Spiral", "spin", "Spin (turns/s)", F, {}, V1(0.12f), -1, 1, "How fast the whole vortex turns"},
+        {"Spiral", "arms_size", "Arms size", F, {}, V1(1.0f), 0.1f, 3, "Size of the arms' cone (and the particles on it), as a fraction of the vortex's size"},
+        {"Spiral", "spin_reverse", "Reverse spin", I, {}, V1(0), 0, 1, "1: the arms turn the other way (their winding stays as it is)"},
         {"Spiral", "inflow", "Inflow speed", F, {}, V1(0.12f), -1, 1, "How fast the pattern pours into the centre"},
         {"Spiral", "spaghetti", "Spaghettification", F, {}, V1(0.0f), 0, 20, "How much longer wisps and filaments get towards the rim (0: off)"},
         {"Spiral", "spaghetti_curve", "Spaghetti curve", F, {}, V1(1.0f), 0.25f, 4, "1: stretch grows steadily outward; > 1: mostly near the rim; < 1: from close in"},
@@ -142,12 +145,16 @@ std::vector<Param> MakeParams() {
         {"Core", "core_size", "Core size", F, {}, V1(0.05f), 0.002f, 0.5f, "White core radius"},
         {"Core", "core_gain", "Core brightness", F, {}, V1(1.1f), 0, 4, ""},
         {"Core", "core_spin", "Core spin (turns/s)", F, {}, V1(-0.18f), -1, 1, "Independent rotation of the white energy"},
+        {"Core", "core_scale", "Overall size", F, {}, V1(1.0f), 0.1f, 3, "Scales the core and its glow together, on their own quad at the cone's apex"},
+        {"Core", "core_spin_reverse", "Reverse core spin", I, {}, V1(0), 0, 1, "1: the core turns the other way"},
         {"Core", "core_flow", "Core flow speed", F, {}, V1(0.22f), -1, 1, "Independent inward motion of the white energy"},
         {"Core", "mottle", "Core mottling", F, {}, V1(0.5f), 0, 1, "How blotchy the core is"},
 
         {"Particles", "particle_count", "Count", I, {}, V1(40), 0, 64, "Number of outward-moving white particles"},
         {"Particles", "particle_speed", "Outward speed", F, {}, V1(0.32f), 0, 1, "Particle lifetime cycles per second"},
         {"Particles", "particle_turns", "Spiral turns", F, {}, V1(0.65f), -2, 2, "Turns from the centre to the edge"},
+        {"Particles", "particle_spread", "Spread", F, {}, V1(1.0f), 0.05f, 1, "How far out the particles fly before they fade, as a fraction of the arms' radius"},
+        {"Particles", "particle_reverse", "Reverse spiral", I, {}, V1(0), 0, 1, "1: the particles curl the other way as they fly out"},
         {"Particles", "particle_size", "Size", F, {}, V1(0.004f), 0.001f, 0.03f, "Particle radius relative to vortex radius"},
         {"Particles", "particle_gain", "Brightness", F, {}, V1(1.0f), 0, 4, "White particle intensity"},
 
@@ -182,6 +189,8 @@ std::vector<Param> MakeParams() {
         {"Pink cloud", "pink_delay", "Appears after (s)", F, {}, V1(0.3f), 0, 3, "Seconds after the start"},
         {"Pink cloud", "pink_fade_in", "Fade in (s)", F, {}, V1(0.15f), 0.01f, 2, ""},
         {"Pink cloud", "pink_spin", "Spin (turns/s)", F, {}, V1(0.3f), -3, 3, ""},
+        {"Pink cloud", "pink_scale", "Overall size", F, {}, V1(1.0f), 0.1f, 3, "Scales its size all through: on appearing, at its biggest and at the end"},
+        {"Pink cloud", "pink_spin_reverse", "Reverse spin", I, {}, V1(0), 0, 1, "1: it starts turning the other way (and still swaps on contracting, if set)"},
         {"Pink cloud", "pink_reverse", "Reverse spin on contracting", I, {}, V1(1), 0, 1, "1: it turns the other way once it starts to contract"},
         {"Pink cloud", "pink_turnaround", "Turnaround time (s)", F, {}, V1(0.2f), 0.0f, 2, "How long the spin takes to swing round (0: at once)"},
         {"Pink cloud", "pink_start", "Size on appearing", F, {}, V1(0.3f), 0, 3, "Radius, as a fraction of the vortex's full size"},
@@ -237,6 +246,8 @@ std::vector<Param> MakeParams() {
 
         {"Lifecycle", "fade_in", "Fade in (s)", F, {}, V1(0.35f), 0.01f, 3, "jump_vortex.cpp kFadeIn"},
         {"Lifecycle", "fade_out", "Fade out (s)", F, {}, V1(2.0f), 0.1f, 6, "jump_vortex.cpp kFadeOut"},
+        {"Lifecycle", "collapse_reverse", "Reverse when collapsing", I, {}, V1(0), 0, 1, "1: once it starts to collapse, the vortex's animation runs backwards: it unwinds, its arms drift outwards and its particles fall back in"},
+        {"Lifecycle", "collapse_turnaround", "Reversal time (s)", F, {}, V1(0.5f), 0, 3, "How long it takes to slow, stop and speed up the other way"},
     };
     for (Param &q : p) {
         std::copy(q.engine, q.engine + 3, q.value);
@@ -529,12 +540,16 @@ layout(location = 0) in vec2 a_corner;    // -1..1
 uniform mat4 u_mvp;
 uniform int u_layer;
 uniform float u_cone_depth;
+uniform float u_arms_size;      // the cone's radius, fraction of the vortex's
+uniform float u_core_scale;     // the core quad's half-size, likewise
 out vec2 v_uv;
 void main() {
     v_uv = a_corner;
-    // 0: the cone; 1: the core, at its apex; 2: the energy cloud, across its mouth
+    // 0: the cone; 1: the core, at its apex; 2: the energy cloud, across its mouth.
+    // Each part's size changes its width only: the apex stays at the cone's depth
     float z = u_layer == 0 ? -u_cone_depth * (1.0 - length(a_corner)) : (u_layer == 1 ? -u_cone_depth : 0.0);
-    gl_Position = u_mvp * vec4(a_corner, z, 1.0);
+    float size = u_layer == 0 ? u_arms_size : (u_layer == 1 ? u_core_scale : 1.0);
+    gl_Position = u_mvp * vec4(a_corner * size, z, 1.0);
 }
 )GLSL";
 
@@ -977,7 +992,9 @@ int main(int argc, char **argv) {
     double clock = 0;            ///viewer time, seconds
     Vortex vortex;
     vortex.seed = unit(rng);
+    double vortex_time = 0;      ///the vortex's own animation clock: runs backwards while it collapses, if asked
     auto restart = [&]() {
+        vortex_time = 0;
         vortex = Vortex{};
         vortex.born = clock;
         vortex.seed = unit(rng);
@@ -1083,6 +1100,17 @@ int main(int argc, char **argv) {
         } else if (!paused && vortex_age > 0) {
             vortex.size *= shrink;
         }
+        // The vortex's animation clock. It runs forwards; with "Reverse when collapsing" it slows
+        // from the moment the vortex starts to collapse, stops, and runs backwards
+        if (!paused && vortex_age > 0) {
+            double direction = 1.0;
+            if (vortex.fading >= 0 && std::lround(Get(params, "collapse_reverse")) == 1) {
+                const double turnaround = Get(params, "collapse_turnaround");
+                const double since = clock - std::max(vortex.fading, vortex.born + lead);
+                direction = turnaround > 0 ? 1.0 - 2.0 * Smooth(since / turnaround) : -1.0;
+            }
+            vortex_time += std::min(dt * speed, vortex_age) * direction;
+        }
         // The pink cloud: appears after a delay, spinning; grows to its biggest, then contracts
         float pink_level = 0.0f;
         float pink_size = 0.0f;
@@ -1097,6 +1125,9 @@ int main(int argc, char **argv) {
                 const double half = 0.5 * Get(params, "pink_turnaround");
                 const double from_peak = pink_age - Get(params, "pink_expand");
                 direction = half > 0 ? 1.0 - 2.0 * Smooth((from_peak + half) / (2.0 * half)) : (from_peak < 0 ? 1.0 : -1.0);
+            }
+            if (std::lround(Get(params, "pink_spin_reverse")) == 1) {
+                direction = -direction;
             }
             pink_angle += 6.28318530718 * Get(params, "pink_spin") * direction * dt * speed;
         }
@@ -1206,7 +1237,7 @@ int main(int argc, char **argv) {
             glBindTexture(GL_TEXTURE_2D, noise);
             glUniform1i(glGetUniformLocation(p, "u_noise"), 0);
             // The vortex's own animation starts when the cone appears
-            glUniform1f(glGetUniformLocation(p, "u_time"), static_cast<float>(std::max(vortex_age, 0.0)));
+            glUniform1f(glGetUniformLocation(p, "u_time"), static_cast<float>(vortex_time));
             glUniform1f(glGetUniformLocation(p, "u_intensity"), intensity);
             glUniform2f(glGetUniformLocation(p, "u_seed"), vortex.seed, std::fmod(vortex.seed * 7.31f, 1.0f));
             for (const Param &q : params) {
@@ -1232,7 +1263,7 @@ int main(int argc, char **argv) {
             }
             // The pink cloud picture, spinning, on its own quad
             if (pink_shows) {
-                const Mat4 pink_mvp = Multiply(projection, ModelAt(tilt, full * pink_size * 1.41421356f, distance, shift));
+                const Mat4 pink_mvp = Multiply(projection, ModelAt(tilt, full * pink_size * Get(params, "pink_scale") * 1.41421356f, distance, shift));
                 glUniformMatrix4fv(glGetUniformLocation(p, "u_mvp"), 1, GL_FALSE, pink_mvp.m);
                 glUniform1f(glGetUniformLocation(p, "u_intensity"), pink_level);
                 glActiveTexture(GL_TEXTURE1);
@@ -1455,6 +1486,17 @@ int main(int argc, char **argv) {
                 ImGui::SameLine();
                 if (ImGui::Button("Restart")) {
                     restart();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Reverse all spins")) {
+                    // Flips each rotating part's Reverse switch
+                    for (Param &q : params) {
+                        const std::string name = q.name;
+                        if (name == "spin_reverse" || name == "core_spin_reverse" || name == "particle_reverse"
+                                || name == "pink_spin_reverse" || name == "s_spin_reverse") {
+                            q.value[0] = q.value[0] > 0.5f ? 0.0f : 1.0f;
+                        }
+                    }
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("New seed")) {

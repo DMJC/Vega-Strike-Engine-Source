@@ -17,6 +17,7 @@ uniform int u_style;        // 0 layered (the engine's), 1 simple swirl (ChatGPT
 // Simple swirl
 uniform float u_s_twist;        // radians of twist per unit radius
 uniform float u_s_spin;         // radians per second
+uniform int u_s_spin_reverse;   // 1: the other way
 uniform float u_s_scale;        // noise scale
 uniform float u_s_power;        // contrast
 uniform float u_s_outer;        // radius where the outer fade begins
@@ -29,6 +30,7 @@ uniform vec3 u_s_color;
 uniform float u_twist;          // turns of angular offset, rim to core
 uniform float u_twist_curve;    // exponent on the radius: 0.5 winds hardest near the core
 uniform float u_spin;           // turns per second
+uniform int u_spin_reverse;     // 1: the arms turn the other way
 uniform float u_inflow;         // inward drift, log-radius units per second
 uniform float u_spaghetti;      // spaghettification: how much longer features get towards the rim
 uniform float u_spaghetti_curve;// how the stretch grows with radius: 1 steadily, > 1 mostly near the rim
@@ -72,12 +74,15 @@ uniform float u_glow_size;
 uniform float u_core_size;
 uniform float u_core_gain;
 uniform float u_core_spin;
+uniform int u_core_spin_reverse;    // 1: the core turns the other way
 uniform float u_core_flow;
 uniform float u_mottle;
 // Outward-moving white particles
 uniform int u_particle_count;
 uniform float u_particle_speed;
 uniform float u_particle_turns;
+uniform int u_particle_reverse;     // 1: the particles curl the other way
+uniform float u_particle_spread;    // how far out they go, fraction of the cone's radius
 uniform float u_particle_size;
 uniform float u_particle_gain;
 // Colours
@@ -92,6 +97,11 @@ uniform vec3 u_core_color;      // the core's edge; its middle is white
 out vec4 frag_color;
 
 const float TAU = 6.28318531;
+
+// -1 when a part's Reverse switch is on
+float direction(int reverse) {
+    return reverse == 1 ? -1.0 : 1.0;
+}
 
 float noise(vec2 p) {
     return texture(u_noise, p).r;
@@ -116,7 +126,7 @@ vec3 simple_swirl(vec2 p) {
     float r = length(p);
     float a = atan(p.y, p.x);
     a += r * u_s_twist;
-    a += u_time * u_s_spin;
+    a += u_time * u_s_spin * direction(u_s_spin_reverse);
     vec2 spiral_uv = vec2(cos(a), sin(a)) * r;
     float plasma = texture(u_noise, spiral_uv * u_s_scale + 0.5 + u_seed).r;
     float outer = 1.0 - smoothstep(u_s_outer, 1.0, r);
@@ -137,8 +147,8 @@ float particle_field(vec2 uv) {
         float id = float(i) + u_seed.x * 71.0 + u_seed.y * 193.0;
         float phase = fract(particle_hash(id + 2.0) + u_time * u_particle_speed
                             * mix(0.75, 1.25, particle_hash(id + 3.0)));
-        float radius = phase * 0.96;
-        float angle = TAU * (particle_hash(id + 4.0) + u_particle_turns * phase);
+        float radius = phase * 0.96 * u_particle_spread;
+        float angle = TAU * (particle_hash(id + 4.0) + u_particle_turns * direction(u_particle_reverse) * phase);
         vec2 center = radius * vec2(cos(angle), sin(angle));
         float size = u_particle_size * mix(0.6, 1.4, particle_hash(id + 5.0));
         float distance_to_particle = length(uv - center);
@@ -179,7 +189,7 @@ void main() {
     float core = exp(-r * r / u_core_size);
     // A separate, counter-rotating energy layer: its motion does not depend
     // on the purple arms' spin, inflow, or turbulence controls.
-    float ca = angle + u_core_spin * t + 0.35 * (1.0 - sqrt(max(r, 0.0)));
+    float ca = angle + u_core_spin * direction(u_core_spin_reverse) * t + 0.35 * (1.0 - sqrt(max(r, 0.0)));
     float cr = log(max(r, 0.008)) * 0.38 - u_core_flow * t;
     float energy = noise(vec2(ca * 5.0, cr) + u_seed * 1.3);
     float fine = noise(vec2(ca * 9.0, cr * 1.7) + u_seed.yx * 2.1);
@@ -187,6 +197,9 @@ void main() {
     float halo_core = exp(-r * r / max(u_core_size * 2.5, 0.001));
     color += u_core_color * halo_core * 0.18 * u_core_gain;
     color += mix(u_core_color, vec3(1.0), core * core) * core * mottle * u_core_gain;
+    // Out to nothing at the quad's edge, which the cone's rim no longer hides once
+    // the core and the arms have sizes of their own
+    color *= 1.0 - smoothstep(0.75, 1.0, r);
 
         frag_color = vec4(color * u_intensity, 1.0);
         return;
@@ -202,7 +215,7 @@ void main() {
 
     float rad = max(r * (1.0 + warp.y * u_turb_radius), 0.002);
     float angle = atan(uv.y, uv.x) / TAU;
-    float a = angle + u_twist * (1.0 - pow(rad, u_twist_curve)) + u_spin * t + warp.x * u_turb_angle;
+    float a = angle + u_twist * (1.0 - pow(rad, u_twist_curve)) + u_spin * direction(u_spin_reverse) * t + warp.x * u_turb_angle;
 
     // Spaghettification: features are stretched along the spiral by 1 + k r^p, so they grow
     // longer (not wider) the further out they are. This is the integral of 1 / (r (1 + k r^p)):
